@@ -1,6 +1,7 @@
 """Сайт «Студия дизайна»: маленький локальный сервер (только 127.0.0.1) для редакторов
 интерфейса и реактора. Открывается в обычном браузере, настройки сохраняет в settings."""
 import json
+import os
 import mimetypes
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,8 +11,8 @@ from urllib.parse import urlparse
 import settings
 
 PORT = 8765
-UI_DIR = Path(__file__).parent / "ui"
-EDITABLE = ("design", "reactor")          # что разрешено менять через сайт
+UI_DIR = Path(__file__).parent / os.environ.get("KESHA_UI", "ui")
+EDITABLE = ("design", "reactor", "reactor_naru")   # что разрешено менять через сайт (reactor_naru — реактор превью Naru)
 _server = None
 
 

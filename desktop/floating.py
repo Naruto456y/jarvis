@@ -9,6 +9,7 @@
 """
 import json
 import math
+import os
 import re
 from pathlib import Path
 
@@ -24,19 +25,43 @@ STATE_COLORS = {
     "IDLE": "#00E5FF", "WAKE": "#FFFFFF", "LISTENING": "#00FFAA",
     "THINKING": "#FFC400", "SPEAKING": "#3D8BFF", "ERROR": "#FF3355",
 }
-REACTOR_CONFIG = Path(__file__).parent / "ui" / "reactor_config.js"
+STATE_CORE = {}            # цвет ядра по состоянию (core из реактора), иначе белый
+STATE_GLOW = {}            # цвет свечения (glow), иначе main
+DARK = {"fill": "#0A2432"}  # тёмная подложка внутри кольца (dark из реактора)
+UI_NAME = os.environ.get("KESHA_UI", "ui")
+REACTOR_CONFIG = Path(__file__).parent / UI_NAME / "reactor_config.js"
+# превью Naru хранит свой реактор в отдельной настройке, основной UI — в "reactor"
+REACTOR_KEY = "reactor_naru" if UI_NAME == "ui_naru" else "reactor"
+
+
+def _apply_reactor(cfg):
+    """Берёт цвета состояний из конфига большого реактора."""
+    if not isinstance(cfg, dict):
+        return
+    for name, st in (cfg.get("states") or {}).items():
+        if name not in STATE_COLORS or not isinstance(st, dict):
+            continue
+        if st.get("main"):
+            STATE_COLORS[name] = st["main"]
+        if st.get("core"):
+            STATE_CORE[name] = st["core"]
+        if st.get("glow"):
+            STATE_GLOW[name] = st["glow"]
+    if cfg.get("dark"):
+        DARK["fill"] = cfg["dark"]
 
 
 def _load_reactor_colors():
-    """Те же цвета, что у большого реактора: ui/reactor_config.js из редактора."""
+    """Те же цвета, что у большого реактора: reactor_config.js, поверх — сохранённое из редактора."""
     try:
         m = re.search(r"REACTOR_CONFIG\s*=\s*(\{.*\})\s*;", REACTOR_CONFIG.read_text(encoding="utf-8"), re.S)
-        states = json.loads(m.group(1)).get("states", {}) if m else {}
-        for name, st in states.items():
-            if name in STATE_COLORS and st.get("main"):
-                STATE_COLORS[name] = st["main"]
+        _apply_reactor(json.loads(m.group(1)) if m else None)
     except Exception as e:
         print(f"[floating] reactor_config.js: {e}")
+    try:
+        _apply_reactor(settings.get(REACTOR_KEY))
+    except Exception as e:
+        print(f"[floating] {REACTOR_KEY}: {e}")
 
 
 _load_reactor_colors()
@@ -106,6 +131,8 @@ class FloatingReactor(QWidget):
     def _apply_setting(self, key):
         if key == "floating_icon":
             self.setVisible(bool(settings.get("floating_icon")))
+        if key == REACTOR_KEY:             # поменяли реактор в редакторе — значок тоже
+            _apply_reactor(settings.get(REACTOR_KEY))
         self.update()
 
     def _tick(self):
@@ -130,7 +157,7 @@ class FloatingReactor(QWidget):
             pulse = 0.5 + 0.5 * math.sin(self.phase)
 
         glow = QRadialGradient(center, SIZE / 2)
-        g = QColor(c)
+        g = QColor(c if muted else STATE_GLOW.get(self.state, STATE_COLORS[self.state]))
         g.setAlpha(int(90 + 80 * pulse))
         glow.setColorAt(0.0, g)
         g.setAlpha(0)
@@ -139,7 +166,7 @@ class FloatingReactor(QWidget):
         p.setBrush(QBrush(glow))
         p.drawEllipse(center, SIZE / 2, SIZE / 2)
 
-        p.setBrush(QColor("#0A2432"))
+        p.setBrush(QColor(DARK["fill"]))
         p.drawEllipse(center, SIZE * 0.33, SIZE * 0.33)
 
         pen = QPen(c, 3)
@@ -153,7 +180,7 @@ class FloatingReactor(QWidget):
         p.restore()
 
         core = QRadialGradient(center, SIZE * 0.2)
-        core.setColorAt(0.0, QColor("#FFFFFF"))
+        core.setColorAt(0.0, QColor("#FFFFFF" if muted else STATE_CORE.get(self.state, "#FFFFFF")))
         core.setColorAt(1.0, c)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(core))

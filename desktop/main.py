@@ -34,7 +34,7 @@ class KeshaWindow(QMainWindow):
         self.bridge.state_event.connect(lambda st, t: self._js("onState", st, t))
         self.bridge.setting_event.connect(lambda k, v: self._js("onSetting", k, json.loads(v)))
         self.view.loadFinished.connect(self._on_loaded)
-        ui = Path(__file__).parent / "ui" / "index.html"
+        ui = Path(__file__).parent / os.environ.get("KESHA_UI", "ui_naru") / "index.html"
         self.view.load(QUrl.fromLocalFile(str(ui)))
 
     def _js(self, fn, *args):

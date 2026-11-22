@@ -1,0 +1,57 @@
+/* Реактор Кеши: всё через переменные --r-*, их ставит applyReactorState() из reactor.js.
+   Цвета — зарегистрированные @property: браузер плавно перетекает из одного цвета в другой.
+   Вращение, удары ядра, «дыхание» и мерцание крутит движок в reactor.js — скорость меняется
+   плавно, а не рывком (CSS-анимация при смене длительности перескакивает). */
+@property --r-main { syntax:'<color>'; inherits:true; initial-value:#4361ee; }
+@property --r-accent { syntax:'<color>'; inherits:true; initial-value:#7cc8ff; }
+@property --r-core { syntax:'<color>'; inherits:true; initial-value:#e6ecff; }
+@property --r-glow { syntax:'<color>'; inherits:true; initial-value:#4361ee; }
+@property --r-dark { syntax:'<color>'; inherits:true; initial-value:#141a33; }
+@property --r-glow-size { syntax:'<length>'; inherits:true; initial-value:24px; }
+
+.reactor { --r-fade:0.7s;
+  width:100%; max-width:480px; aspect-ratio:1/1; position:relative;
+  display:flex; align-items:center; justify-content:center; cursor:pointer;
+  transition:--r-main var(--r-fade) ease, --r-accent var(--r-fade) ease, --r-core var(--r-fade) ease,
+    --r-glow var(--r-fade) ease, --r-dark var(--r-fade) ease, --r-glow-size var(--r-fade) ease; }
+.reactor svg { width:100%; height:100%; overflow:visible; transform-origin:center center;
+  filter:drop-shadow(0 0 var(--r-glow-size) var(--r-glow)); will-change:transform; }
+.reactor .r-dark { fill:var(--r-dark); stroke:var(--r-dark); }
+.reactor .r-dark-fill { fill:var(--r-dark); filter:brightness(0.85); }   /* color-mix в Qt WebEngine нет */
+.reactor .r-main-stroke { stroke:var(--r-main); }
+.reactor .r-accent-stroke { stroke:var(--r-accent); }
+.reactor .r-main-fill { fill:var(--r-main); }
+.reactor .r-accent-fill { fill:var(--r-accent); }
+.reactor .r-core-fill { fill:var(--r-core); }
+
+/* крутит reactor.js (style.transform) */
+.spin, .pulse-core, .pulse-glow { transform-origin:200px 200px; }
+.hex-blink { animation:blink 2s ease-in-out infinite; }
+.hex-blink:nth-child(odd) { animation-delay:0.3s; }
+.hex-blink:nth-child(3n) { animation-delay:0.6s; }
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.6; } }   /* opacity дёшево; filter на каждом шестиграннике перерисовывал всё */
+
+/* «пульс» при команде теперь часть движка reactor.js (одна анимация вместо CSS-конфликта с transform) */
+
+/* ---------- эффекты: класс fx-<имя> на .reactor, появляются и гаснут плавно ---------- */
+.fx-layer { opacity:0; transition:opacity var(--r-fade) ease; pointer-events:none; }
+.reactor.fx-ripple .fx-ripple, .reactor.fx-orbit .fx-orbit, .reactor.fx-eq .fx-eq,
+.reactor.fx-radar .fx-radar, .reactor.fx-sparks .fx-sparks { opacity:1; }
+
+.ripple { fill:none; stroke:var(--r-main); stroke-width:3; transform-origin:200px 200px;
+  vector-effect:non-scaling-stroke; animation:ripple 2s ease-out infinite; opacity:0; }
+.ripple:nth-child(2) { animation-delay:-0.66s; }
+.ripple:nth-child(3) { animation-delay:-1.33s; }
+@keyframes ripple { 0% { transform:scale(1); opacity:0.9; } 100% { transform:scale(2.85); opacity:0; } }
+
+.eq-bar { fill:var(--r-accent); transform-box:fill-box; transform-origin:center bottom;
+  animation:eq 0.42s ease-in-out infinite alternate; }
+@keyframes eq { 0% { transform:scaleY(0.15); opacity:0.5; } 100% { transform:scaleY(1); opacity:1; } }
+
+.spark { fill:var(--r-accent); animation:spark 1.7s ease-out infinite; }
+@keyframes spark { 0% { transform:translateY(0); opacity:0; } 15% { opacity:1; }
+  100% { transform:translateY(-55px); opacity:0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple, .eq-bar, .spark, .hex-blink { animation:none; }
+}
