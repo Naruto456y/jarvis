@@ -175,6 +175,9 @@ def main():
     import commands  # noqa: регистрация команд (и фич волн 3–5)
     import features
     features.start_background()   # напоминания, будильники, таймеры
+    import intent
+    from core import registry
+    intent.warm_up_async(registry.commands)   # модель «по смыслу» грузится в фоне
 
     if args.telegram or run_all:
         # импорт в главном потоке: параллельный импорт из потоков вешал бота на старте

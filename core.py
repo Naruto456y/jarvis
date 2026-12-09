@@ -29,6 +29,7 @@ from ai_cache import cache as ai_cache
 from config import WAKE_WORDS, AI_COMMANDS_MAX_WORDS, AI_MAX_WORDS, AI_FIX_COMMANDS, AI_FIX_MAX_WORDS
 from nlu import (normalize, apply_synonyms, fuzzy_find, is_question, has_negation,
                  has_latin, fix_mixed_script)
+import intent
 
 
 import corrector
@@ -465,7 +466,7 @@ def _understand(clean: str, source: str, sess):
             if hit:
                 klog.phrase("FUZZY", source, clean, f"{m.pattern!r} {m.score:.2f} -> {hit[0]['name']}")
                 return hit
-        return None
+        return _by_meaning(norm, clean, source)   # «что там с погодой»
 
     # синонимы: «вруби лампу»
     syn = apply_synonyms(norm)
@@ -483,7 +484,20 @@ def _understand(clean: str, source: str, sess):
             klog.phrase("FUZZY", source, clean,
                         f"{m.pattern!r} {m.score:.2f} -> {hit[0]['name']}")
             return hit
-    return None
+
+    # по смыслу: «а можно погромче», «вруби музон» (идея из Jarvis)
+    return _by_meaning(norm, clean, source)
+
+
+def _by_meaning(norm: str, clean: str, source: str):
+    """Шаг 4б: классификатор намерений (rubert-tiny2). -> (cmd, ответ) или None."""
+    m = intent.find(norm, registry.commands)
+    if not m:
+        return None
+    hit = _exact(m.pattern, allow_risky=False)
+    if hit:
+        klog.phrase("MEANING", source, clean, f"{m.pattern!r} {m.score:.2f} -> {hit[0]['name']}")
+    return hit
 
 
 def _answer_as_command(answer: str):
