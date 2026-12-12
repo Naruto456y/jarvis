@@ -324,9 +324,10 @@ def test_core_without_ai_ignores_unknown(monkeypatch):
 
 
 def test_error_reply_plays_boop(loop):
+    """Не поняла команду — только звук ошибки, без озвученного «Не понял команду»."""
     make, said, sounds, handled = loop
     make(["кеша абракадабра"]).step()
-    assert "error" in sounds and said == ["Не понял команду."]
+    assert "error" in sounds and said == []
 
 
 def test_hotkey_stops_ringing_alarm(loop, monkeypatch):

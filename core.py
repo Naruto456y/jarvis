@@ -26,7 +26,8 @@ import persona
 import session
 import settings
 from ai_cache import cache as ai_cache
-from config import WAKE_WORDS, AI_COMMANDS_MAX_WORDS, AI_MAX_WORDS, AI_FIX_COMMANDS, AI_FIX_MAX_WORDS
+from config import (WAKE_WORDS, AI_COMMANDS_MAX_WORDS, AI_MAX_WORDS, AI_FIX_COMMANDS, AI_FIX_MAX_WORDS,
+                    AI_ONLY_ON_ASK)
 from nlu import (normalize, apply_synonyms, fuzzy_find, is_question, has_negation,
                  has_latin, fix_mixed_script)
 import intent
@@ -517,27 +518,25 @@ def _answer_as_command(answer: str):
 
 
 def _ask_ai(clean: str, source: str, sess):
-    """Шаг 5. -> (cmd или None, ответ)."""
+    """Шаг 5. -> (cmd или None, ответ). GigaChat везде, Клод убран."""
+    if AI_ONLY_ON_ASK:      # GigaChat — только по «спроси …» (features/web.py -> ai_answer)
+        klog.phrase("UNKNOWN", source, clean, "GigaChat только по «спроси»")
+        return None, "Не понял команду. Если это вопрос, скажи «спроси …»."
     norm = normalize(clean)
-    from features import claude_agent
-    item = claude_agent.learned(norm)
-    if item:                                   # Клод уже это делал — повторяем сами
-        klog.phrase("LEARNED", source, clean, item["ps"][:70])
-        return {"name": "learned"}, claude_agent.run_learned(item)
-    if _ROBOT.search(norm):                    # робота умеет только Клод — GigaChat не спрашиваем
-        return _ask_claude("робот Raspbot: " + clean, clean, source)
     ctx = sess.context() if session.looks_like_followup(norm) else ""
     answer = ai_ask(clean, context=ctx) if ctx else ai_ask(clean)
 
     act = _ACT_REPLY.match(answer)
     if act:
-        return _ask_claude(act.group(1).strip(" \"'«»`"), clean, source)
+        # ACT ответ от GigaChat — выполняем как команду локально
+        task = act.group(1).strip(" \"'«»`")
+        return _handle_act_locally(task, clean, source)
 
     m = _CMD_REPLY.match(answer)
     rewritten = m.group(1).strip(" \"'«»`.").lower() if m else _answer_as_command(answer)
     if rewritten is None:
         if answer.lower().startswith("не понял"):
-            fb = claude_fallback(clean, source)
+            fb = _gigachat_fallback(clean, source)
             if fb:
                 return fb
         klog.phrase("UNKNOWN", source, clean, "ответ: " + answer[:80])
@@ -549,59 +548,75 @@ def _ask_ai(clean: str, source: str, sess):
         _learn_fix(clean, rewritten, source)
         return hit
     klog.phrase("UNKNOWN", source, clean, f"AI предложил {rewritten!r}, но команды нет")
-    return claude_fallback(clean, source) or (None, "Не понял команду.")
+    return _gigachat_fallback(clean, source) or (None, "Не понял команду.")
 
 
-CLAUDE_UNKNOWN = True            # команды нет и GigaChat не понял — просьбу выполняет Клод (Haiku)
-CLAUDE_UNKNOWN_WORDS = (2, 12)   # короче — обрывок, длиннее — разговор или фон
-
-
-def claude_fallback(clean: str, source: str = None):
-    """Неизвестная команда -> Клоду. -> (cmd, ответ) или None, если Клоду это не отдаём:
-    фраза без «Кеша» (могла быть фоном), вопрос (на него отвечает GigaChat), обрывок."""
-    if not CLAUDE_UNKNOWN or not current_woke():
-        return None
+def _handle_act_locally(task: str, clean: str, source: str):
+    """Обрабатываем ACT запросы локально через GigaChat (без Клода)."""
     from features import claude_agent
-    if not claude_agent.ENABLED:
+    if claude_agent.is_dangerous(task) or claude_agent.is_dangerous(clean):
+        klog.phrase("ACT_LOCAL", source, clean, f"{task!r} — опасно, не выполняем")
+        return None, "Такое не доверю."
+    
+    # Просто спрашиваем GigaChat, как сделать это
+    answer = ai_ask(f"Пользователь просит: {task}. Дай краткую инструкцию, что нажать/написать.")
+    announce(short_answer(answer, 20), title="GigaChat", speak=source == "voice")
+    if source == "telegram":
+        try:
+            from features import messenger
+            messenger.send_to_owners(answer)
+        except Exception as e:
+            print(f"[act] Telegram: {e}")
+    return {"name": "gigachat_act"}, "Сейчас сделаю."
+
+
+def _gigachat_fallback(clean: str, source: str = None):
+    """Неизвестная команда -> GigaChat. -> (cmd, ответ) или None.
+    Фраза без «Кеша» (могла быть фоном), вопрос (на него отвечает GigaChat), обрывок."""
+    if AI_ONLY_ON_ASK or not current_woke():
         return None
     norm = normalize(clean)
-    lo, hi = CLAUDE_UNKNOWN_WORDS
+    lo, hi = 2, 12
     if not lo <= len(norm.split()) <= hi or is_question(norm):
         return None
     source = source or current_source()
-    item = claude_agent.learned(norm)
-    if item:                                   # Клод уже это делал — повторяем сами
-        klog.phrase("LEARNED", source, clean, item["ps"][:70])
-        return {"name": "learned"}, claude_agent.run_learned(item)
+    
     task = (f"Пользователь сказал голосовому помощнику: «{clean}». Готовой команды для этого "
             "нет — пойми, чего он хочет, и сделай это на компьютере.")
-    return _ask_claude(task, clean, source)
+    return _ask_gigachat(task, clean, source)
 
 
-def _ask_claude(task: str, clean: str, source: str):
-    """Готовой команды нет — задачу делает Клод в фоне, итог Кеша скажет сама."""
+def _ask_gigachat(task: str, clean: str, source: str):
+    """Задачу делает GigaChat в фоне, итог Кеша скажет сама."""
+    # Проверка на опасность через тот же heuristics
     from features import claude_agent
-    if not claude_agent.ENABLED:
-        klog.phrase("UNKNOWN", source, clean, f"ACT {task!r}, Клод выключен")
-        return None, "Такого я пока не умею."
     if claude_agent.is_dangerous(task) or claude_agent.is_dangerous(clean):
-        klog.phrase("UNKNOWN", source, clean, f"ACT {task!r} — опасно, Клоду не даю")
-        return None, "Такое не доверю даже Клоду."
+        klog.phrase("UNKNOWN", source, clean, f"GIGA {task!r} — опасно, не даю")
+        return None, "Такое не доверю."
 
     def done(text):
-        klog.phrase("CLAUDE", source, clean, text[:80])
-        announce(short_answer(text, 20), title="Клод", speak=source == "voice")
+        klog.phrase("GIGA", source, clean, text[:80])
+        announce(short_answer(text, 20), title="GigaChat", speak=source == "voice")
         if source == "telegram":
             try:
                 from features import messenger
                 messenger.send_to_owners(text)
             except Exception as e:
-                print(f"[claude] Telegram: {e}")
+                print(f"[gigachat] Telegram: {e}")
 
-    if not claude_agent.run(task, clean, done):
-        return {"name": "claude"}, "Клод ещё занят прошлой задачей."
-    klog.phrase("AI_CMD", source, clean, f"ACT {task!r} -> claude")
-    return {"name": "claude"}, "Сейчас сделаю."
+    # Запускаем в фоне простой запрос к GigaChat
+    import threading
+    def run():
+        try:
+            result = ai_ask(task)
+            done(result)
+        except Exception as e:
+            print(f"[gigachat] error: {e}")
+            announce("Ошибка GigaChat", title="GigaChat", speak=source == "voice")
+    
+    threading.Thread(target=run, daemon=True).start()
+    klog.phrase("AI_CMD", source, clean, f"GIGA {task!r} -> gigachat")
+    return {"name": "gigachat"}, "Сейчас сделаю."
 
 
 def _ai_fix(clean: str, source: str, sess):

@@ -11,6 +11,13 @@ except Exception:
 import argparse
 import atexit
 import os
+
+# torch и onnxruntime по умолчанию берут все 14 ядер и крутят их вхолостую на каждом
+# крошечном прогоне (детектор «Кеша» каждые 80 мс): ~2 ядра CPU постоянно. Два потока хватает.
+# Ставим до импорта numpy/torch — потом настройку уже не прочитают.
+for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    os.environ.setdefault(_var, "2")
+os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
 import signal
 import sys
 import threading

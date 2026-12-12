@@ -83,6 +83,10 @@ class FloatingReactor(QWidget):
         self.main_window = main_window
         self.state = state_manager.get_state().value
         self.phase = 0.0
+        self.breath_scale = 1.0
+        self.breath_phase = 0.0
+        self.spark_timer = 0
+        self.ripple_pulse = 0.3
         self._drag_from = None
         self._moved = False
 
@@ -142,6 +146,22 @@ class FloatingReactor(QWidget):
             return
         speed = {"LISTENING": 0.16, "THINKING": 0.22, "SPEAKING": 0.12, "WAKE": 0.2}.get(self.state, 0.05)
         self.phase = (self.phase + speed) % (2 * math.pi * 100)
+        
+        # Дыхание (breathe) — плавное масштабирование ядра
+        if self.state in ["THINKING", "LISTENING", "IDLE"]:
+            self.breath_phase += speed / 20
+            self.breath_scale = 1.0 + 0.1 * math.sin(self.breath_phase)
+        else:
+            self.breath_scale = 1.0
+            
+        # Спарки (sparks) — occasional dots
+        self.spark_timer += 1
+        if self.spark_timer >= 10:
+            self.spark_timer = 0
+            
+        # Волна (ripple) — радиальный импульс
+        self.ripple_pulse = 0.3 + 0.2 * math.sin(self.phase * 0.5)
+        
         self.update()
 
     # ---------- рисование ----------
@@ -184,9 +204,96 @@ class FloatingReactor(QWidget):
         core.setColorAt(1.0, c)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(core))
-        r = SIZE * (0.16 + (0.012 if muted else 0.03) * pulse)
+        r = SIZE * (0.16 + (0.012 if muted else 0.03) * pulse) * self.breath_scale
         p.drawEllipse(center, r, r)
+
+        # Фейлы эффектов реактора (parity с ui_naru/reactor.js)
+        fx_on = self._fx_for_state()
+        if not muted:
+            if "ripple" in fx_on:
+                self._draw_ripple(p, center)
+            if "orbit" in fx_on:
+                self._draw_orbit(p, center)
+            if "eq" in fx_on:
+                self._draw_eq(p, center)
+            if "radar" in fx_on:
+                self._draw_radar(p, center)
+            if "sparks" in fx_on:
+                self._draw_sparks(p, center)
+            if "breathe" in fx_on:
+                pass  # breath_scale уже применён к ядру выше
+            if "flicker" in fx_on or self.state == "ERROR":
+                p.setPen(QPen(QColor(c.red(), c.green(), c.blue(), int(150 + 100 * pulse)), 2))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawEllipse(center, SIZE * 0.45, SIZE * 0.45)
+                p.drawEllipse(center, SIZE * 0.55, SIZE * 0.55)
         p.end()
+
+    # ---------- FX рисование (парти с ui_naru/reactor.js) ----------
+    def _fx_for_state(self):
+        return {
+            "IDLE": ["ripple", "breathe"],
+            "WAKE": ["ripple", "breathe"],
+            "LISTENING": ["ripple", "breathe"],
+            "THINKING": ["radar", "orbit"],
+            "SPEAKING": ["eq"],
+            "ERROR": ["flicker"],
+        }.get(self.state, [])
+
+    def _draw_ripple(self, p, center):
+        # Konzentriческие кольца, расширяющиеся
+        r = (self.phase % (2 * math.pi)) / (2 * math.pi) * SIZE * 0.55
+        alpha = int(120 * (1 - r / (SIZE * 0.55)))
+        pen = QPen(QColor(STATE_COLORS[self.state].lstrip("#") if not STATE_COLORS[self.state].startswith("#") else STATE_COLORS[self.state]), 2)
+        pen.setColor(QColor(pen.color().red(), pen.color().green(), pen.color().blue(), max(0, alpha)))
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawEllipse(center, r, r)
+
+    def _draw_orbit(self, p, center):
+        # Точки, движущиеся по орбите
+        orbit_r = SIZE * 0.42
+        for i in range(6):
+            ang = self.phase + i * math.pi / 3
+            x = center.x() + orbit_r * math.cos(ang)
+            y = center.y() + orbit_r * math.sin(ang)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(QColor(STATE_COLORS[self.state])))
+            p.drawEllipse(QPointF(x, y), 3, 3)
+
+    def _draw_eq(self, p, center):
+        # Бары эквалайзера
+        bar_w = 2
+        gap = 3
+        for i in range(8):
+            h = 4 + 8 * abs(math.sin(self.phase + i))
+            x = center.x() - 16 + i * (bar_w + gap)
+            y = center.y() + 16 - h
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(QColor(STATE_COLORS[self.state])))
+            p.drawRect(int(x), int(y), bar_w, int(h))
+
+    def _draw_radar(self, p, center):
+        # Вращающая линия радара
+        radar_r = SIZE * 0.45
+        end = QPointF(center.x() + radar_r * math.cos(self.phase),
+                      center.y() + radar_r * math.sin(self.phase))
+        pen = QPen(QColor(STATE_COLORS[self.state]), 2)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawLine(center, end)
+
+    def _draw_sparks(self, p, center):
+        # Искры — точки, появляющиеся и исчезающие
+        spark_r = SIZE * 0.38
+        if self.spark_timer < 5:
+            for i in range(4):
+                ang = self.phase + i * math.pi / 2
+                x = center.x() + spark_r * math.cos(ang)
+                y = center.y() + spark_r * math.sin(ang)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(QBrush(QColor("#FFFFFF")))
+                p.drawEllipse(QPointF(x, y), 2, 2)
 
     # ---------- мышь ----------
     def mousePressEvent(self, e):

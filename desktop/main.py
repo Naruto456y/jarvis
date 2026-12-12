@@ -3,7 +3,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from PyQt6.QtCore import QUrl
+from PyQt6.QtCore import QEvent, QUrl
 from PyQt6.QtWidgets import QApplication, QMainWindow
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebChannel import QWebChannel
@@ -36,6 +36,25 @@ class KeshaWindow(QMainWindow):
         self.view.loadFinished.connect(self._on_loaded)
         ui = Path(__file__).parent / os.environ.get("KESHA_UI", "ui_naru") / "index.html"
         self.view.load(QUrl.fromLocalFile(str(ui)))
+
+    def changeEvent(self, e):
+        # Свёрнутое окно Qt считает видимым, и Chromium дальше рисует анимации реактора
+        # с 60 кадрами в секунду: ~1,7 ядра CPU впустую. Скрытая страница не рисует
+        # (requestAnimationFrame и CSS-анимации встают), а runJavaScript работает как раньше.
+        if e.type() == QEvent.Type.WindowStateChange:
+            self._sync_page_visible()
+        super().changeEvent(e)
+
+    def _sync_page_visible(self):
+        self.view.page().setVisible(self.isVisible() and not self.isMinimized())
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._sync_page_visible()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self._sync_page_visible()
 
     def _js(self, fn, *args):
         params = ",".join(json.dumps(a, ensure_ascii=False) for a in args)

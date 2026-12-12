@@ -131,7 +131,9 @@ def shortcuts(refresh=False) -> dict:
         for d in _dirs():
             if not d.is_dir():
                 continue
-            for p in list(d.rglob("*.lnk")) + list(d.rglob("*.url")):
+            # на рабочем столе лежат целые проекты: обход вглубь занимал 39 с, берём стол и папки на нём
+            scan = (lambda m: list(d.glob(m)) + list(d.glob("*/" + m))) if d.name == "Desktop" else d.rglob
+            for p in [*scan("*.lnk"), *scan("*.url")]:
                 name = p.stem.lower().strip()
                 if name and not _SKIP.search(name) and name not in found:
                     found[name] = str(p)

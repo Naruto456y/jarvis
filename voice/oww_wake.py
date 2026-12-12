@@ -123,6 +123,7 @@ class OwwWakeDetector:
         self._voiced = self._quiet = 0
         self._woke = False
         self.wake_audio = None      # звук с «Кеша» до сих пор — начало записи команды
+        self.wake_text = ""         # что услышала проверка GigaAM («кеша» или уже с командой)
 
     def feed(self, chunk_int16, hits):
         """Один шаг 80 мс -> (подряд идущих попаданий, сработало ли)."""
@@ -192,6 +193,7 @@ class OwwWakeDetector:
             tail = self._audio[-WAKE_KEEP:].copy()
             self.reset()
             self.wake_audio = tail
+            self.wake_text = getattr(self.verify, "heard", "")
         return ok
 
     def wait_for_wake(self, timeout=None, should_pause=None, on_wake=None):

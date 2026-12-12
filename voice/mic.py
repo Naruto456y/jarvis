@@ -80,6 +80,38 @@ class _View:
         return data, False
 
 
+_BT_WORDS = ("головной телефон", "hands-free", "handsfree", "bluetooth", "buds", "airpods", "headset")
+_SKIP_WORDS = ("микшер", "mixer", "voicemod", "pico", "переназначение", "primary", "первичный", "dummy")
+
+
+def _is_bt(name):
+    n = name.lower()
+    return any(w in n for w in _BT_WORDS)
+
+
+def prefer_builtin_mic():
+    """Если микрофон по умолчанию — Bluetooth-гарнитура, переключить на встроенный.
+    Открытый микрофон гарнитуры включает режим Hands-Free: наушники хрипят и звучат как телефон,
+    а при смене профиля поток микрофона иногда падает («микрофон недоступен»).
+    Меняет sd.default.device, поэтому все потоки с device=None берут встроенный микрофон.
+    Возвращает имя выбранного устройства или None, если менять нечего."""
+    try:
+        devs = sd.query_devices()
+        cur_in, cur_out = sd.default.device
+        if cur_in is None or cur_in < 0 or not _is_bt(devs[cur_in]["name"]):
+            return None
+        api = devs[cur_in]["hostapi"]
+        for i, d in enumerate(devs):
+            n = d["name"].lower()
+            if (d["hostapi"] == api and d["max_input_channels"] > 0 and not _is_bt(n)
+                    and "realtek" in n and not any(w in n for w in _SKIP_WORDS)):
+                sd.default.device = (i, cur_out)
+                return d["name"]
+    except Exception as e:
+        print(f"[mic] не удалось выбрать встроенный микрофон ({e})")
+    return None
+
+
 def start_shared(device=None):
     global _shared
     if _shared is None:

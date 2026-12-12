@@ -284,6 +284,8 @@ MIC_TIMEOUT = 5
 VOICE_MARGIN_DB = 14.0
 VOICE_KEEP_SEC = 20.0
 WAKE_SILENCE_SEC = 0.9        # пауза конца команды сразу после «Кеша» (в остальных фразах 0.65 с)
+# Сказали только «Кеша»: столько ждём начала команды после «булька», прежде чем считать паузу концом
+WAKE_COMMAND_WAIT_SEC = 3.0
 # Тише этого (dBFS) — не речь, а шум комнаты: webrtcvad срабатывал на −70 dB,
 # и GigaAM впустую распознавал тишину. Речь в логах — от −62 dB и громче.
 MIN_SPEECH_DB = float(os.getenv("MIN_SPEECH_DB", "-64"))
@@ -329,6 +331,7 @@ AI_COMMANDS_MAX_WORDS = 8     # длиннее — это вопрос, спис
 AI_MAX_WORDS = 10             # ответ GigaChat голосом — не длиннее стольких слов
 AI_FIX_COMMANDS = True        # без «Кеша» в окне команд: GigaChat исправляет фразу в команду (не отвечает)
 AI_FIX_MAX_WORDS = 5          # длиннее — фон, не спрашиваем
+AI_ONLY_ON_ASK = True         # GigaChat отвечает только на «спроси …»; непонятая фраза -> «Не понял команду»
 
 UNKNOWN_LOG_FILE = LOGS_DIR / "kesha.log"
 

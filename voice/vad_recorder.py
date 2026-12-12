@@ -7,7 +7,8 @@ import numpy as np
 import sounddevice as sd
 
 import config
-from config import MIN_SPEECH_DB, WAKE_SILENCE_SEC, VOICE_MARGIN_DB, VOICE_KEEP_SEC
+from config import (MIN_SPEECH_DB, WAKE_SILENCE_SEC, WAKE_COMMAND_WAIT_SEC, VOICE_MARGIN_DB,
+                    VOICE_KEEP_SEC)
 from .loudness import speech_db
 from .mic import open_stream
 
@@ -44,6 +45,7 @@ class VADRecorder:
         self.speech_active = False   # идёт запись фразы (речь началась, тишины ещё нет)
         self._voice_db = None        # громкость голоса из последнего «Кеша»
         self._voice_at = 0.0
+        self.wait_command = False    # в start_audio только «Кеша», команды ещё не было
 
     def _voice_floor(self, start_audio):
         """Порог речи по голосу пользователя (dBFS) или None, если «Кеша» давно не звали."""
@@ -110,6 +112,7 @@ class VADRecorder:
         triggered = False
         stopped_by = "no_speech"
         silence_frames = self.silence_frames
+        waiting = heard = run = 0    # ждём начала команды после голого «Кеша», кадры
         if self.silero is not None:
             self.silero.reset()
         if start_audio:
@@ -124,6 +127,9 @@ class VADRecorder:
                     break
                 silence_run += 1
             silence_run = min(silence_run, silence_frames - 1)
+            if self.wait_command:
+                # тишина, накопленная пока GigaAM проверял «Кеша», — не конец фразы
+                waiting = int(WAKE_COMMAND_WAIT_SEC * 1000 / FRAME_MS)
 
         # start_audio пришёл из детектора — читаем ровно с места, где он остановился
         with open_stream(SAMPLE_RATE, FRAME_SAMPLES, self.device, resume=bool(start_audio)) as stream:
@@ -160,6 +166,13 @@ class VADRecorder:
                 else:
                     frames.append(frame)
                     silence_run = 0 if speech else silence_run + 1
+                    if waiting:
+                        heard += 1
+                        run = run + 1 if speech else 0
+                        if run >= self.start_frames:
+                            waiting = 0          # заговорил — дальше обычная пауза конца фразы
+                        elif heard < waiting:
+                            continue
                     if silence_run >= silence_frames:
                         stopped_by = "silence"
                         cut = max(0, silence_run - self.keep_tail)

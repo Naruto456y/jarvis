@@ -40,6 +40,14 @@ def _local_snapshot():
 class GigaAMRecognizer:
     def __init__(self, model_name=MODEL_NAME, quantization=QUANTIZATION):
         import onnx_asr
+        import onnxruntime as ort
+        # по умолчанию onnxruntime берёт все ядра и крутит их в ожидании (spinning):
+        # на каждой фразе из фона (ТВ, видео) это лишнее ядро-два CPU
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = 2
+        opts.inter_op_num_threads = 1
+        opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        opts.log_severity_level = 3
         attempts = []
         snap = _local_snapshot()
         if snap is not None:
@@ -50,7 +58,7 @@ class GigaAMRecognizer:
         self._model = None
         for kw in attempts:
             try:
-                self._model = onnx_asr.load_model(model_name, **kw)
+                self._model = onnx_asr.load_model(model_name, sess_options=opts, **kw)
                 break
             except Exception as e:
                 last = e

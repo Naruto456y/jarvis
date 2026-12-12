@@ -1248,7 +1248,7 @@ def open_app(text):
             webbrowser.open(site[1])
             return f"Открываю {site[0]}"
         import core
-        fb = core.claude_fallback(text)          # «открой своё окно» — не программа, пусть разберётся Клод
+        fb = core._gigachat_fallback(text, "voice")
         return fb[1] if fb else f"Не нашёл приложение «{app}»"
     why = security.check_app(name)
     if why:

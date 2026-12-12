@@ -36,6 +36,10 @@ _current = None             # работающий VoiceLoop — для arm() и
 _stt_lock = threading.Lock()  # GigaAM зовут поток wake word, быстрые команды и цикл — по очереди
 
 
+def is_not_understood(resp):
+    return bool(resp) and resp.startswith("Не понял")
+
+
 def is_error_reply(resp):
     return bool(resp) and resp.startswith(_ERROR_PREFIXES)
 
@@ -153,6 +157,8 @@ class VoiceLoop:
         if not passive:
             set_state(State.LISTENING)
         if start_audio:
+            # одно слово от проверки GigaAM — сказали только «Кеша», команду надо дождаться
+            self.vad.wait_command = len(getattr(self.ww, "wake_text", "").split()) <= 1
             audio = self.vad.record(max_wait=max_wait, should_pause=mic_closed, start_audio=start_audio)
         else:
             audio = self.vad.record(max_wait=max_wait, should_pause=mic_closed)
@@ -195,6 +201,10 @@ class VoiceLoop:
         if is_error_reply(resp):
             sfx.play("error")
             sfx.wait_quiet(0.6)
+            if is_not_understood(resp):    # не поняла — только звук ошибки, без «Не понял команду»
+                klog.phrase("UNKNOWN", "voice", cmd, resp)
+                set_state(State.LISTENING)
+                return
         if shouting:
             resp = f"{SHOUT_REPLY} {resp}" if resp else SHOUT_REPLY
         if resp:
@@ -240,6 +250,9 @@ class VoiceLoop:
                 klog.phrase("IGNORED", "voice", cmd, f"без «Кеша» и длиннее {BACKGROUND_MAX_WORDS} слов — фон")
             elif cmd:
                 self._process(cmd, ai=woke)
+                import settings
+                if settings.get("mic_muted"):
+                    return        # «стоп микрофон» — окно команд закрываем
             wait, ai = MIC_ACTIVE_WINDOW, False
 
     def _quick(self, text):
@@ -395,6 +408,7 @@ def _gigaam_verify(rec):
         with _stt_lock:
             text = local.recognize(pcm.tobytes())
         ok = _has_wake(text) or (peak >= 0.9 and near_kesha(text))
+        verify.heard = text
         # в базу голоса: подтверждённое «Кеша» и трудные «не Кеша» — для дообучения детектора
         voicedb.save("wake_pos" if ok else "wake_neg", pcm, text, score=float(peak))
         if ok:   # «нет» не печатаем: на любой речи рядом их десятки
@@ -470,6 +484,10 @@ def start_voice_loop():
         return
 
     try:
+        if vad.device is None:
+            name = mic.prefer_builtin_mic()
+            if name:
+                print(f"[voice] микрофон гарнитуры отключён от Кеши, беру встроенный: {name}")
         mic.start_shared(vad.device)
     except Exception as e:
         print(f"[voice] общий микрофон не запустился ({e}), каждый открывает свой поток")

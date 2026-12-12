@@ -14,8 +14,13 @@
   display:flex; align-items:center; justify-content:center; cursor:pointer;
   transition:--r-main var(--r-fade) ease, --r-accent var(--r-fade) ease, --r-core var(--r-fade) ease,
     --r-glow var(--r-fade) ease, --r-dark var(--r-fade) ease, --r-glow-size var(--r-fade) ease; }
-.reactor svg { width:100%; height:100%; overflow:visible; transform-origin:center center;
-  filter:drop-shadow(0 0 var(--r-glow-size) var(--r-glow)); will-change:transform; }
+/* Слои реактора (см. _reactorSVG): каждый слой — отдельная текстура на видеокарте, поворот
+   и масштаб не перерисовывают его. Тень — на всей стопке, как раньше на едином SVG. */
+.reactor .r-stack { position:relative; width:100%; height:100%; transform-origin:center center;
+  filter:drop-shadow(0 0 var(--r-glow-size) var(--r-glow)); }
+.reactor .r-defs { position:absolute; width:0; height:0; overflow:hidden; }
+.reactor .r-layer { position:absolute; inset:0; transform-origin:50% 50%; will-change:transform, opacity; }
+.reactor .r-layer > svg { display:block; width:100%; height:100%; overflow:visible; }
 .reactor .r-dark { fill:var(--r-dark); stroke:var(--r-dark); }
 .reactor .r-dark-fill { fill:var(--r-dark); filter:brightness(0.85); }   /* color-mix в Qt WebEngine нет */
 .reactor .r-main-stroke { stroke:var(--r-main); }
@@ -25,18 +30,22 @@
 .reactor .r-core-fill { fill:var(--r-core); }
 
 /* крутит reactor.js (style.transform) */
-.spin, .pulse-core, .pulse-glow { transform-origin:200px 200px; }
+/* мигают слои шестигранников целиком (их три — по задержке), это делает видеокарта */
 .hex-blink { animation:blink 2s ease-in-out infinite; }
-.hex-blink:nth-child(odd) { animation-delay:0.3s; }
-.hex-blink:nth-child(3n) { animation-delay:0.6s; }
-@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.6; } }   /* opacity дёшево; filter на каждом шестиграннике перерисовывал всё */
+.hex-d3 { animation-delay:0.3s; }
+.hex-d6 { animation-delay:0.6s; }
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.6; } }
 
 /* «пульс» при команде теперь часть движка reactor.js (одна анимация вместо CSS-конфликта с transform) */
 
 /* ---------- эффекты: класс fx-<имя> на .reactor, появляются и гаснут плавно ---------- */
-.fx-layer { opacity:0; transition:opacity var(--r-fade) ease; pointer-events:none; }
+/* Погасший эффект после затухания ещё и visibility:hidden: его CSS-анимации (волны,
+   эквалайзер, искры) тогда не перерисовывают слой впустую каждый кадр. */
+.fx-layer { opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity var(--r-fade) ease, visibility 0s linear var(--r-fade); }
 .reactor.fx-ripple .fx-ripple, .reactor.fx-orbit .fx-orbit, .reactor.fx-eq .fx-eq,
-.reactor.fx-radar .fx-radar, .reactor.fx-sparks .fx-sparks { opacity:1; }
+.reactor.fx-radar .fx-radar, .reactor.fx-sparks .fx-sparks { opacity:1; visibility:visible;
+  transition:opacity var(--r-fade) ease, visibility 0s; }
 
 .ripple { fill:none; stroke:var(--r-main); stroke-width:3; transform-origin:200px 200px;
   vector-effect:non-scaling-stroke; animation:ripple 2s ease-out infinite; opacity:0; }

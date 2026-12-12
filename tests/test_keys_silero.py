@@ -243,3 +243,46 @@ def test_vad_keeps_start_audio_while_sfx_blocks_mic(monkeypatch):
     blocked = iter([True] * 10)
     audio = rec.record(max_wait=1, start_audio=loud, should_pause=lambda: next(blocked, False))
     assert audio.startswith(loud[:960]) and rec.last_info["stopped_by"] == "silence"
+
+
+def test_vad_waits_for_command_after_bare_wake(monkeypatch):
+    """«Кеша» — проверка GigaAM (тишина уже в буфере) — пауза — команда: запись не обрывается."""
+    from voice import vad_recorder
+    loud = (np.sin(np.arange(480) / 3) * 8000).astype(np.int16).tobytes()
+    quiet = bytes(960)
+    live = [quiet] * 40 + [loud] * 20          # думает 1.2 с, потом говорит команду
+
+    class Stream:
+        def __init__(self, *a, **k):
+            self.i = 0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, n):
+            self.i += 1
+            return (live[self.i - 1] if self.i <= len(live) else quiet, False)
+
+    monkeypatch.setattr(vad_recorder.sd, "RawInputStream", Stream)
+    rec = vad_recorder.VADRecorder()
+    rec._is_speech = lambda f: f != quiet
+    rec.min_db = -200
+    start = loud * 15 + quiet * 40
+    rec.wait_command = True
+    audio = rec.record(max_wait=1, start_audio=start)
+    assert loud * 20 in audio and rec.last_info["stopped_by"] == "silence"
+    live[:] = []                                # сказали только «Кеша» и молчат
+    audio = rec.record(max_wait=1, start_audio=start)
+    assert rec.last_info["stopped_by"] == "silence" and len(audio) / 2 / 16000 < 6
+
+
+@pytest.mark.parametrize("phrase", ["стоп микрофон", "выключи микрофон", "перестань слушать"])
+def test_stop_microphone_phrase(phrase):
+    from core import handle_command
+    handle_command(phrase, "voice")
+    assert settings.get("mic_muted") is True
+    handle_command("включи микрофон", "telegram")
+    assert settings.get("mic_muted") is False

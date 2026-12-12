@@ -1,0 +1,70 @@
+/* Раскладка десктопного интерфейса под узкий экран телефона: тот же стиль Naru,
+   только три колонки превращаются в стопку: реактор сверху, чат снизу, команды поверх. */
+html, body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+
+.app {
+  display: flex !important; flex-direction: column;
+  height: 100vh; width: 100vw; grid-template-columns: none;
+}
+.panel { padding: 10px 12px !important; }
+
+/* реактор и заголовок */
+.panel-center { order: 1; flex: none; padding-top: 14px !important; padding-bottom: 6px !important; }
+.main-title { font-size: 13px !important; line-height: 1.35 !important; padding: 8px 12px !important;
+  box-shadow: 4px 4px 0 var(--n-vio) !important; margin: 0 0 12px 0 !important; }
+.reactor { width: 44vw !important; height: 44vw !important; max-width: none !important; margin: 4px auto; }
+.controls { margin-top: 12px !important; justify-content: center; }
+.controls .ctrl-btn { margin: 4px 4px; }
+.ctrl-btn { padding: 8px 12px !important; font-size: 11px !important; }
+.status-bar { margin-top: 8px !important; font-size: 13px !important; }
+
+/* чат занимает всё остальное */
+.panel-left { order: 2; flex: 1 1 auto; min-height: 0; padding-top: 6px !important; }
+.panel-left .panel-title { display: none; }
+.chat-messages { flex: 1; min-height: 0; }
+.message { font-size: 13px !important; padding: 8px 12px !important; }
+.chat-input { margin-top: 8px !important; }
+.chat-input input { padding: 10px 12px !important; font-size: 14px !important; min-width: 0; }
+.chat-input button { width: 44px !important; }
+
+/* команды: полноэкранная панель по кнопке «КОМАНДЫ» */
+.panel-right {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 200; display: none;
+  background: var(--n-bg); padding-top: 14px !important;
+}
+body.show-cmds .panel-right { display: flex; }
+.cmds-close { align-self: flex-start; margin-bottom: 8px; }
+.panel-right .panel-title { font-size: 11px !important; padding: 10px 8px !important; }
+
+.pat-modal { width: 94vw !important; }
+#naruGrid { opacity: 0.8; }
+
+/* длинные сообщения (ошибки) не вылезают за экран */
+.status-bar { font-size: 12px !important; max-width: 100%; word-break: break-word; overflow-wrap: anywhere; line-height: 1.4;
+  max-height: 4.2em; overflow: hidden; text-align: center; padding: 0 8px; }
+
+/* ===== совместимость: WebView Android 6 = Chrome 57 (нет aspect-ratio, inset, gap во flex, @property, clamp/min) ===== */
+.pat-overlay { top: 0; left: 0; right: 0; bottom: 0; }
+.chat-messages > * + * { margin-top: 10px; }
+.chat-input > * + * { margin-left: 8px; }
+.pat-btns > * + * { margin-left: 8px; }
+
+/* ===== производительность: без SVG-фильтров, drop-shadow и лишних анимаций ===== */
+.reactor, .reactor svg, .reactor svg * { filter: none !important; }
+.reactor { transition: none !important; }
+.reactor svg { position: relative; will-change: transform; }
+.reactor .r-dark-fill { opacity: 0.82 !important; }
+/* свечение вокруг реактора: один статичный градиент вместо drop-shadow на каждом кадре */
+.reactor::before {
+  content: ''; position: absolute; left: -14%; top: -14%; width: 128%; height: 128%;
+  border-radius: 50%; pointer-events: none; opacity: 0.4;
+  background: radial-gradient(circle, var(--r-glow) 0%, rgba(0,0,0,0) 62%);
+}
+.hex-blink { animation: none !important; }
+.fx-eq g:not(:nth-child(4n+1)) { display: none; }       /* 8 столбиков эквалайзера вместо 32 */
+.fx-sparks g:nth-child(even) { display: none; }
+/* неактивные эффекты выключены совсем: скрытый слой с opacity:0 всё равно гонял свои CSS-анимации каждый кадр */
+.reactor .fx-layer { display: none; }
+.reactor.fx-ripple .fx-ripple, .reactor.fx-orbit .fx-orbit, .reactor.fx-eq .fx-eq,
+.reactor.fx-radar .fx-radar, .reactor.fx-sparks .fx-sparks { display: inline; }
+.edge { display: none !important; }

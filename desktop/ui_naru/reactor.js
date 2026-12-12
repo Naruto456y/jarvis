@@ -46,9 +46,21 @@ const _HEX = Array.from({ length: 8 }, (_, i) => {
   return [200 + 160 * Math.sin(a), 200 - 160 * Math.cos(a)];
 });
 
+// Реактор собран из слоёв: каждое вращающееся / пульсирующее кольцо — свой <svg>.
+// Раньше всё было одной картинкой, и поворот любой детали заставлял каждый кадр заново
+// рисовать все 13 размытий и тень (~1,5 ядра CPU, и даже 60 кадров не выходило).
+// Теперь слой рисуется один раз, а крутит, масштабирует и гасит его видеокарта.
+// Порядок слоёв = порядок деталей в прежнем едином SVG, картинка та же.
+const _HEX_PHASE = [0.3, 0, 0.6, 0, 0.3, 0.6, 0.3, 0];   // задержки мигания шестигранников (как раньше)
+
+// анимируем <div>, а не сам <svg>: анимации SVG-элементов Chromium видеокарте не отдаёт
+function _layer(cls, inner) {
+  return `<div class="r-layer ${cls}"><svg viewBox="0 0 400 400">${inner}</svg></div>`;
+}
+
 function _reactorSVG() {
-  const hex = _HEX.map(([x, y]) =>
-    `<g class="hex-blink" transform="translate(${x.toFixed(0)},${y.toFixed(0)})">` +
+  const hexOf = delay => _HEX.filter((_, i) => _HEX_PHASE[i] === delay).map(([x, y]) =>
+    `<g transform="translate(${x.toFixed(0)},${y.toFixed(0)})">` +
     `<polygon points="0,-22 19,-11 19,11 0,22 -19,11 -19,-11" fill="url(#hexGrad)" filter="url(#softGlow)"/></g>`
   ).join('');
   const eq = Array.from({ length: 32 }, (_, i) =>
@@ -57,8 +69,8 @@ function _reactorSVG() {
   const sparks = Array.from({ length: 10 }, (_, i) =>
     `<g transform="rotate(${i * 36 + 13} 200 200)"><circle class="spark" cx="200" cy="140" r="3"
       style="animation-delay:${i * -0.17}s"/></g>`).join('');
-  return `
-<svg viewBox="0 0 400 400">
+  return `<div class="r-stack">
+<svg class="r-defs" width="0" height="0" aria-hidden="true">
   <defs>
     <radialGradient id="glowGrad" cx="50%" cy="50%" r="50%">
       <stop offset="0%" style="stop-color:var(--r-accent);stop-opacity:.55"/>
@@ -88,35 +100,38 @@ function _reactorSVG() {
       <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-  <g class="fx-layer fx-ripple">
-    <circle class="ripple" cx="200" cy="200" r="70"/><circle class="ripple" cx="200" cy="200" r="70"/>
-    <circle class="ripple" cx="200" cy="200" r="70"/>
-  </g>
-  <circle class="pulse-glow" cx="200" cy="200" r="195" fill="url(#glowGrad)"/>
-  <circle class="spin spin-a r-dark" cx="200" cy="200" r="160" stroke-width="70"
+</svg>
+${_layer('fx-layer fx-ripple', `
+  <circle class="ripple" cx="200" cy="200" r="70"/><circle class="ripple" cx="200" cy="200" r="70"/>
+  <circle class="ripple" cx="200" cy="200" r="70"/>`)}
+${_layer('pulse-glow', `<circle cx="200" cy="200" r="195" fill="url(#glowGrad)"/>`)}
+${_layer('spin spin-a', `
+  <circle class="r-dark" cx="200" cy="200" r="160" stroke-width="70"
           stroke-dasharray="48 30" stroke-linecap="round"/>
-  <circle class="spin spin-a r-main-stroke" cx="200" cy="200" r="160" fill="none" stroke-width="3"
-          stroke-dasharray="48 30" stroke-linecap="round" opacity="0.7"/>
-  <g class="spin spin-b">${hex}</g>
-  <circle class="r-dark-fill" cx="200" cy="200" r="115" opacity="0.95"/>
-  <g class="fx-layer fx-radar"><g class="spin spin-radar">
-    <path d="M200,200 L200,88 A112,112 0 0,1 272,114 Z" fill="url(#radarGrad)"/>
-    <line x1="200" y1="200" x2="272" y2="114" class="r-main-stroke" stroke-width="2"/>
-  </g></g>
-  <g class="fx-layer fx-eq">${eq}</g>
-  <circle class="spin spin-b r-accent-stroke" cx="200" cy="200" r="98" fill="none" stroke-width="5"
-          stroke-dasharray="1 36" stroke-linecap="round" filter="url(#softGlow)"/>
+  <circle class="r-main-stroke" cx="200" cy="200" r="160" fill="none" stroke-width="3"
+          stroke-dasharray="48 30" stroke-linecap="round" opacity="0.7"/>`)}
+${_layer('spin spin-b hex-blink hex-d0', hexOf(0))}
+${_layer('spin spin-b hex-blink hex-d3', hexOf(0.3))}
+${_layer('spin spin-b hex-blink hex-d6', hexOf(0.6))}
+${_layer('r-static', `<circle class="r-dark-fill" cx="200" cy="200" r="115" opacity="0.95"/>`)}
+${_layer('fx-layer fx-radar spin spin-radar', `
+  <path d="M200,200 L200,88 A112,112 0 0,1 272,114 Z" fill="url(#radarGrad)"/>
+  <line x1="200" y1="200" x2="272" y2="114" class="r-main-stroke" stroke-width="2"/>`)}
+${_layer('fx-layer fx-eq', eq)}
+${_layer('spin spin-b', `
+  <circle class="r-accent-stroke" cx="200" cy="200" r="98" fill="none" stroke-width="5"
+          stroke-dasharray="1 36" stroke-linecap="round" filter="url(#softGlow)"/>`)}
+${_layer('r-static', `
   <circle class="r-main-stroke" cx="200" cy="200" r="72" fill="none" stroke-width="5" filter="url(#softGlow)"/>
-  <circle class="r-accent-stroke" cx="200" cy="200" r="62" fill="none" stroke-width="1.5" opacity="0.6"/>
-  <g class="fx-layer fx-orbit">
-    <g class="spin spin-o1"><circle cx="200" cy="65" r="6" class="r-accent-fill" filter="url(#softGlow)"/></g>
-    <g class="spin spin-o2"><circle cx="200" cy="105" r="4" class="r-main-fill" filter="url(#softGlow)"/></g>
-    <g class="spin spin-o3"><circle cx="200" cy="35" r="3.5" class="r-core-fill" filter="url(#softGlow)"/></g>
-  </g>
-  <g class="fx-layer fx-sparks">${sparks}</g>
-  <circle class="pulse-core" cx="200" cy="200" r="55" fill="url(#coreGrad)" filter="url(#softGlow)"/>
-  <circle class="pulse-core" cx="185" cy="185" r="18" fill="url(#coreInner)" opacity="0.9"/>
-</svg>`;
+  <circle class="r-accent-stroke" cx="200" cy="200" r="62" fill="none" stroke-width="1.5" opacity="0.6"/>`)}
+${_layer('fx-layer fx-orbit spin spin-o1', `<circle cx="200" cy="65" r="6" class="r-accent-fill" filter="url(#softGlow)"/>`)}
+${_layer('fx-layer fx-orbit spin spin-o2', `<circle cx="200" cy="105" r="4" class="r-main-fill" filter="url(#softGlow)"/>`)}
+${_layer('fx-layer fx-orbit spin spin-o3', `<circle cx="200" cy="35" r="3.5" class="r-core-fill" filter="url(#softGlow)"/>`)}
+${_layer('fx-layer fx-sparks', sparks)}
+${_layer('pulse-core', `
+  <circle cx="200" cy="200" r="55" fill="url(#coreGrad)" filter="url(#softGlow)"/>
+  <circle cx="185" cy="185" r="18" fill="url(#coreInner)" opacity="0.9"/>`)}
+</div>`;
 }
 
 // ---------- движок: скорости и «дыхание» меняются плавно ----------
@@ -131,51 +146,112 @@ function _targets(s) {
   };
 }
 
+// Постоянное движение (вращение колец, удары ядра, свечение) крутят Web Animations на
+// видеокарте: JS в каждом кадре не нужен. JS-цикл работает, только пока что-то меняется:
+// скорости плавно перетекают после смены состояния, «дыхание», пульс команды, мерцание ошибки.
+const _SAMPLES = 32;                   // точек на один удар ядра: кривая гладкая, как раньше
+const _wave = ph => 0.5 - 0.5 * Math.cos(2 * Math.PI * ph);
+
+function _coreFrames(amp, muted) {
+  // микрофон выключен: резкие «тык-тык» вместо плавного дыхания
+  return Array.from({ length: _SAMPLES + 1 }, (_, i) => {
+    const ph = i / _SAMPLES;
+    return { offset: ph, transform: 'scale(' + (1 + amp * (muted ? Math.exp(-ph * 5) : _wave(ph))).toFixed(4) + ')' };
+  });
+}
+
+function _glowFrames() {
+  return Array.from({ length: _SAMPLES + 1 }, (_, i) =>
+    ({ offset: i / _SAMPLES, opacity: (0.75 + 0.25 * _wave(i / _SAMPLES / 1.33)).toFixed(3) }));
+}
+
 function _startEngine(el) {
-  const svg = el.querySelector('svg');
+  const stack = el.querySelector('.r-stack');   // «дыхание», пульс и мерцание — на весь реактор
   const q = c => Array.from(el.querySelectorAll('.' + c));
   // [элементы, во сколько раз быстрее шестерни, направление]
   const spins = [[q('spin-a'), 1], [q('spin-b'), -1 / 1.36], [q('spin-radar'), 4],
                  [q('spin-o1'), 6], [q('spin-o2'), -4], [q('spin-o3'), 3]];
-  const angles = spins.map(() => 0);
-  const core = q('pulse-core'), glow = q('pulse-glow');
-  const st = el._reactor = { cur: null, target: null, ease: 0.4, boostUntil: 0 };
-  let boost = 0, boostPh = 0;
-  let last = performance.now(), pulsePh = 0, breathPh = 0, flickT = 0, flickV = 1;
-  const wave = ph => 0.5 - 0.5 * Math.cos(2 * Math.PI * ph);
+  // один оборот за 360 с при скорости 1: playbackRate = градусов в секунду
+  const spinAnims = [];
+  spins.forEach(([els, mul]) => els.forEach(e => {
+    const a = e.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${mul < 0 ? -360 : 360}deg)` }],
+                        { duration: 360000, iterations: Infinity });
+    a.playbackRate = 0;
+    spinAnims.push([a, Math.abs(mul)]);
+  }));
+  // удар ядра и свечение: один период = 1 с при скорости 1, playbackRate = ударов в секунду
+  const pulseAnims = [];
+  q('pulse-core').forEach(e => pulseAnims.push(e.animate(_coreFrames(0, false), { duration: 1000, iterations: Infinity })));
+  const corePulse = pulseAnims.slice();
+  q('pulse-glow').forEach(e => pulseAnims.push(e.animate(_glowFrames(), { duration: 1000, iterations: Infinity })));
+  pulseAnims.forEach(a => { a.playbackRate = 0; });
+
+  const st = el._reactor = { cur: null, target: null, ease: 0.4, boostUntil: 0, wake: null };
+  let boost = 0, boostPh = 0, breathPh = 0, flickT = 0, flickV = 1;
+  let last = 0, running = false;
+  let shown = { spin: null, pulse: null, amp: null, muted: null, scale: null, opacity: null };
+
+  function apply(c) {
+    if (c.spin !== shown.spin) {
+      spinAnims.forEach(([a, mul]) => a.updatePlaybackRate(c.spin * mul));
+      shown.spin = c.spin;
+    }
+    if (c.pulse !== shown.pulse) {
+      pulseAnims.forEach(a => a.updatePlaybackRate(c.pulse));
+      shown.pulse = c.pulse;
+    }
+    const amp = +c.pulseAmp.toFixed(4), muted = !!el._muted;
+    if (amp !== shown.amp || muted !== shown.muted) {
+      corePulse.forEach(a => a.effect.setKeyframes(_coreFrames(amp, muted)));
+      shown.amp = amp; shown.muted = muted;
+    }
+  }
 
   function frame(now) {
-    if (!el.isConnected || el._reactor !== st) return;
-    const dt = Math.min(0.1, (now - last) / 1000);
+    if (!el.isConnected || el._reactor !== st) { running = false; return; }
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
-    const t = st.target;
-    if (t) {
-      if (!st.cur) st.cur = Object.assign({}, t);
-      const c = st.cur, k = 1 - Math.exp(-dt / Math.max(0.05, st.ease));
-      for (const key in t) c[key] += (t[key] - c[key]) * k;
-      spins.forEach(([els, mul], i) => {
-        angles[i] = (angles[i] + c.spin * mul * dt) % 360;
-        els.forEach(e => { e.style.transform = 'rotate(' + angles[i].toFixed(2) + 'deg)'; });
-      });
-      pulsePh = (pulsePh + c.pulse * dt) % 1;
-      breathPh = (breathPh + c.pulse / 1.4 * dt) % 1;
-      // микрофон выключен: резкие «тык-тык» вместо плавного дыхания
-      const coreScale = 1 + c.pulseAmp * (el._muted ? Math.exp(-pulsePh * 5) : wave(pulsePh));
-      core.forEach(e => { e.style.transform = 'scale(' + coreScale.toFixed(4) + ')'; });
-      glow.forEach(e => { e.style.opacity = (0.75 + 0.25 * wave(pulsePh / 1.33)).toFixed(3); });
-      boost += ((now < st.boostUntil ? 1 : 0) - boost) * (1 - Math.exp(-dt / 0.15));   // плавно вкл/выкл
-      boostPh = (boostPh + dt / 1.2) % 1;
-      svg.style.transform = 'scale(' + (1 + c.breath * wave(breathPh) + 0.08 * boost * wave(boostPh)).toFixed(4) + ')';
-      flickT -= dt;
-      if (flickT <= 0) {               // мерцание ошибки: случайные короткие провалы яркости
-        flickT = 0.05 + Math.random() * 0.25;
-        flickV = Math.random() < 0.3 ? 0.45 + Math.random() * 0.3 : 1;
-      }
-      svg.style.opacity = (1 - c.flicker * (1 - flickV)).toFixed(3);
+    const t = st.target, c = st.cur;
+    const k = 1 - Math.exp(-dt / Math.max(0.05, st.ease));
+    let settled = true;
+    for (const key in t) {
+      c[key] += (t[key] - c[key]) * k;
+      if (Math.abs(t[key] - c[key]) < 1e-4 * Math.max(1, Math.abs(t[key]))) c[key] = t[key];
+      else settled = false;
+    }
+    apply(c);
+    breathPh = (breathPh + c.pulse / 1.4 * dt) % 1;
+    const boostOn = now < st.boostUntil;
+    boost += ((boostOn ? 1 : 0) - boost) * (1 - Math.exp(-dt / 0.15));   // плавно вкл/выкл
+    if (!boostOn && boost < 1e-4) boost = 0;
+    boostPh = (boostPh + dt / 1.2) % 1;
+    const scale = 'scale(' + (1 + c.breath * _wave(breathPh) + 0.08 * boost * _wave(boostPh)).toFixed(4) + ')';
+    if (scale !== shown.scale) { stack.style.transform = scale; shown.scale = scale; }
+    flickT -= dt;
+    if (flickT <= 0) {               // мерцание ошибки: случайные короткие провалы яркости
+      flickT = 0.05 + Math.random() * 0.25;
+      flickV = Math.random() < 0.3 ? 0.45 + Math.random() * 0.3 : 1;
+    }
+    const opacity = (1 - c.flicker * (1 - flickV)).toFixed(3);
+    if (opacity !== shown.opacity) { stack.style.opacity = opacity; shown.opacity = opacity; }
+    // всё ровное — засыпаем до следующей смены состояния или пульса
+    if (settled && !boost && !c.breath && !c.flicker) {
+      running = false;
+      if (scale !== 'scale(1.0000)') { stack.style.transform = 'scale(1.0000)'; shown.scale = 'scale(1.0000)'; }
+      if (opacity !== '1.000') { stack.style.opacity = '1.000'; shown.opacity = '1.000'; }
+      return;
     }
     requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+
+  st.wake = () => {
+    if (!st.target) return;
+    if (!st.cur) st.cur = Object.assign({}, st.target);
+    if (running) return;
+    running = true;
+    last = 0;
+    requestAnimationFrame(frame);
+  };
 }
 
 function buildReactor(el) {
@@ -202,6 +278,7 @@ function applyReactorState(el, state, cfg) {
   if (el._reactor) {
     el._reactor.target = _targets(s);
     el._reactor.ease = cfg.fade * 0.6;   // экспонента: за fade скорость догоняет цель на ~80%
+    el._reactor.wake();
   }
   Object.keys(REACTOR_FX).forEach(fx => el.classList.toggle('fx-' + fx, s.fx.indexOf(fx) >= 0));
   return s;
@@ -215,5 +292,8 @@ function setReactorMuted(el, muted) {
 
 // короткий пульс: повторный вызов только продлевает его, а не запускает вторую анимацию
 function pulseReactorEngine(el, ms) {
-  if (el._reactor) el._reactor.boostUntil = performance.now() + (ms || 1000);
+  if (el._reactor) {
+    el._reactor.boostUntil = performance.now() + (ms || 1000);
+    el._reactor.wake();
+  }
 }

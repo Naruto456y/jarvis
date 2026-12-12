@@ -117,8 +117,6 @@ def isolated_state(tmp_path, monkeypatch, no_real_side_effects):
     monkeypatch.setattr(commands, "_set_volume", lambda level: True)        # громкость ПК не трогаем
     from features import utilities
     monkeypatch.setattr(utilities, "set_mute", lambda on: True)
-    import core
-    monkeypatch.setattr(core, "CLAUDE_UNKNOWN", False)                        # неизвестное -> Клоду: свои тесты
     from features import claude_agent                                         # Клода по-настоящему не зовём
     monkeypatch.setattr(claude_agent, "LEARNED_FILE", tmp_path / "learned_commands.json")
     monkeypatch.setattr(claude_agent, "_run_claude", lambda task: pytest.fail("реальный claude -p в тесте"))
