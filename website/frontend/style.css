@@ -335,10 +335,22 @@ body {
     to { opacity: 1; transform: translateY(0); }
 }
 
+.msg-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 150px; overflow: hidden; }
+.msg-wrap .chat-messages { flex: 1; min-height: 0; }
+.to-bottom {
+    position: absolute; right: 12px; bottom: 12px;
+    width: 36px; height: 36px; border-radius: 50%; border: none;
+    background: #667eea; color: #fff; font-size: 18px; line-height: 1;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25); cursor: pointer;
+}
+[hidden] { display: none !important; }
+button, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
 @media (max-width: 600px) {
-    .chat-container { height: 98vh; border-radius: 20px; }
+    body { padding: 0; }
+    .chat-container { height: var(--app-h, 98vh); max-width: none; border-radius: 0; }
     .chat-header h1 { font-size: 17px; }
-    .input-area input { font-size: 13px; }
+    .input-area input { font-size: 16px; }
     .input-area button { padding: 6px 12px; font-size: 12px; }
     .message { font-size: 13px; }
     .quick-commands { max-height: 60px; padding: 4px 8px; }

@@ -71,7 +71,10 @@ function clearHistory() {
 async function sendCommand(text) {
     const commandText = text || commandInput.value.trim();
     if (!commandText) return;
-    if (!text) commandInput.value = '';
+    if (!text) {
+        commandInput.value = '';
+        pushCmdHistory(commandText);
+    }
     lastCommand = commandText;
     addMessage(commandText, 'user');
     sendBtn.disabled = true;
@@ -263,15 +266,15 @@ function startJoystick(e) {
 }
 
 function moveJoystick(e) {
+    if (!joystickActive) return;   // чужие касания (скролл, тап по полю ввода) не трогаем
     e.preventDefault();
-    if (!joystickActive) return;
     const point = e.touches ? e.touches[0] : e;
     updateJoystick(point.clientX, point.clientY);
 }
 
 function stopJoystick(e) {
+    if (!joystickActive) return;   // иначе touchend гасит фокус поля ввода: клавиатура не открывается
     e.preventDefault();
-    if (!joystickActive) return;
     joystickActive = false;
     thumb.style.transform = `translate(-50%, -50%)`;
     joystickDirection = '';
@@ -408,9 +411,12 @@ function setStatus(state, info) {
 }
 
 let wsRetry = 1000;
+let ws = null;
+let wsTimer = null;
 function connectWS() {
+    clearTimeout(wsTimer);
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    let ws;
     try {
         ws = new WebSocket(`${proto}://${location.host}/ws`);   // авторизация — по куке из /login
     } catch (e) {
@@ -426,21 +432,79 @@ function connectWS() {
             addMessage('⏰ ' + d.response, 'bot');   // напоминание / будильник / таймер
         }
     };
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
         setStatus('OFFLINE');
-        setTimeout(connectWS, wsRetry);
+        if (ev.code === 1008) refreshSession();   // кука протухла (Джарвис перезапустили) — берём новую
+        wsTimer = setTimeout(connectWS, wsRetry);
         wsRetry = Math.min(wsRetry * 2, 30000);
     };
 }
 
+// Кука сессии живёт в памяти сервера и теряется при перезапуске Джарвиса: берём новую тем же паролем
+function refreshSession() {
+    return fetch('/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: PASSWORD })
+    }).catch(() => {});
+}
+
+// ====== Удобства ======
+// История введённых команд (localStorage с защитой: в приватном окне доступа может не быть)
+function loadJSON(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+}
+function saveJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* без записи — не страшно */ }
+}
+const cmdHistory = loadJSON('cmdHistory', []);
+let cmdPos = cmdHistory.length;
+function pushCmdHistory(cmd) {
+    const i = cmdHistory.indexOf(cmd);
+    if (i >= 0) cmdHistory.splice(i, 1);
+    cmdHistory.push(cmd);
+    if (cmdHistory.length > 50) cmdHistory.shift();
+    cmdPos = cmdHistory.length;
+    saveJSON('cmdHistory', cmdHistory);
+}
+// Стрелки ↑/↓ в поле ввода листают прошлые команды
+commandInput.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    if (!cmdHistory.length) return;
+    e.preventDefault();
+    cmdPos = e.key === 'ArrowUp' ? Math.max(0, cmdPos - 1) : Math.min(cmdHistory.length, cmdPos + 1);
+    commandInput.value = cmdHistory[cmdPos] || '';
+});
+
+// Кнопка «вниз», когда прокрутили историю вверх
+const toBottomBtn = document.getElementById('toBottom');
+function scrollToBottom() { messagesContainer.scrollTop = messagesContainer.scrollHeight; }
+messagesContainer.addEventListener('scroll', () => {
+    const far = messagesContainer.scrollHeight - messagesContainer.scrollTop - messagesContainer.clientHeight > 120;
+    toBottomBtn.hidden = !far;
+});
+toBottomBtn.addEventListener('click', scrollToBottom);
+
+// Высота по видимой части экрана: при открытой клавиатуре поле ввода остаётся над ней
+function fitToViewport() {
+    const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+}
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => { fitToViewport(); scrollToBottom(); });
+}
+window.addEventListener('resize', fitToViewport);
+fitToViewport();
+
+// Вернулись в приложение (телефон усыпил вкладку) — сразу переподключаем WebSocket
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { wsRetry = 1000; connectWS(); }
+});
+
 // ====== Инициализация ======
 loadHistory();
 // кука сессии нужна для <img> (скриншоты, трансляция) и WebSocket; обновляем её при каждом открытии чата
-fetch('/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: PASSWORD })
-}).finally(() => {
+refreshSession().then(() => {
     loadQuickButtons();
     connectWS();
 });

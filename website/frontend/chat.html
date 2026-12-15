@@ -30,7 +30,10 @@
         </div>
 
         <!-- Чат -->
-        <div class="chat-messages" id="chatMessages"></div>
+        <div class="msg-wrap">
+            <div class="chat-messages" id="chatMessages"></div>
+            <button class="to-bottom" id="toBottom" hidden title="Вниз">↓</button>
+        </div>
 
         <!-- Панель управления (сенсорный джойстик + доп. кнопки) -->
         <div class="mouse-controls">
@@ -71,7 +74,7 @@
         <div class="input-area">
             <button class="file-upload-btn" onclick="document.getElementById('fileInput').click()">📎</button>
             <input type="file" id="fileInput" accept="image/*,video/*,audio/*,application/*" multiple>
-            <input type="text" id="commandInput" placeholder="Введите команду..." autofocus>
+            <input type="text" id="commandInput" placeholder="Введите команду..." autofocus autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
             <button onclick="sendCommand()" id="sendBtn">Отправить</button>
         </div>
     </div>
