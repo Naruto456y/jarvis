@@ -3,7 +3,7 @@
 # Ручной вызов: на входе {"tool_input":{"file_path":...}}.
 $raw = [Console]::In.ReadToEnd()
 try { $p = ($raw | ConvertFrom-Json).tool_input.file_path } catch { $p = "" }
-$root = "C:\Users\Yusuf\Programming\Python\projects\jarvis"
+$root = "C:\Users\Yusuf\Programming\Python\projects\kesha"
 $stamp = "$root\data\.restart_stamp"
 
 if (-not $p) {
@@ -17,7 +17,7 @@ if (-not $p -or -not $p.Replace("/", "\").StartsWith($root, "OrdinalIgnoreCase")
 if ($p -match "\\(tests|docs|\.claude)\\|\.md$|\.txt$") { exit 0 }
 
 Get-CimInstance Win32_Process -Filter "Name like 'python%'" |
-    Where-Object { $_.CommandLine -match "jarvis\\main\.py" } |
+    Where-Object { $_.CommandLine -match [regex]::Escape("$root\main.py") } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 800
 Start-Process "C:\Users\Yusuf\AppData\Local\Programs\Python\Python313\pythonw.exe" `
