@@ -155,7 +155,7 @@ def _mark_auth_dead():
     _auth_dead_until = time.time() + 600
 
 
-NEED_LOGIN = "Нужно войти в TickTick заново."
+NEED_LOGIN = "Нужно войти в TickTick заново. Запусти tools/mcp_login.py ticktick."
 
 _SERVICE = re.compile(
     r"(?:\b(?:в|во|на|для)\s+)?\b(?:тик[\s-]?(?:тик|так|ток)\w*|тек[\s-]?тик\w*|tick[\s-]?tick|"

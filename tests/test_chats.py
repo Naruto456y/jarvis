@@ -33,6 +33,8 @@ class FakeHub:
 def fake(monkeypatch):
     h = FakeHub()
     monkeypatch.setattr(chats, "hub", h)
+    monkeypatch.setattr(chats, "WA_JIDS", {})            # настоящие номера семьи в тестах не нужны
+    monkeypatch.setattr(chats, "ALIASES", {})
     monkeypatch.setattr(chats, "current_woke", lambda: True)
     return h
 

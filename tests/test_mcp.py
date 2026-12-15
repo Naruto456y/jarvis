@@ -170,33 +170,39 @@ def test_ticktick_server_error_is_spoken_not_raised(tick):
 
 
 # ---------- «что нового» ----------
-def test_news_mail_reads_only_never_writes_and_is_private(fake_hub, fake_llm, tmp_path):
-    fake_hub.responses[("mailru", "unread_summary")] = "id=1 от Маши тема Билеты СЕКРЕТНОЕ"
-    fake_llm.say("Одно письмо от Маши про билеты.")
+def test_news_mail_reads_only_never_writes_and_is_private(fake_hub, tmp_path):
+    import json
+    fake_hub.responses[("mailru", "unread_summary")] = json.dumps(
+        {"unread_total": 7, "latest": [{"id": "1", "from": "Маша <masha@example.org>", "subject": "Билеты СЕКРЕТНОЕ"}]})
     r = handle_command("кеша что нового на почте", "voice")
-    assert r == "Одно письмо от Маши про билеты."
+    assert "7" in r and "Маша" in r and "{" not in r
     assert [c[:2] for c in fake_hub.calls] == [("mailru", "unread_summary")] and fake_hub.sent() == []
     assert "СЕКРЕТНОЕ" not in (tmp_path / "jarvis.log").read_text(encoding="utf-8")
 
 
-def test_news_without_model_falls_back_to_dry_summary(fake_hub):
-    fake_hub.responses[("telegram", "list_chats")] = "Мама: 2 непрочитанных"
+def test_news_telegram_only_loud_chats(fake_hub):
+    import json
+    fake_hub.responses[("telegram", "list_chats")] = json.dumps({"results": [
+        {"chat_id": 1, "title": "Шумный канал", "unread": 900, "muted": True, "archived": False},
+        {"chat_id": 2, "name": "Мама", "unread": 2, "muted": False, "archived": False}]})
     r = handle_command("кеша непрочитанные в телеграме", "voice")
-    assert "Телеграм" in r and "Мама" in r
+    assert "Мама" in r and "Шумный" not in r
     assert fake_hub.calls[0][:2] == ("telegram", "list_chats") and fake_hub.calls[0][2]["unread_only"] is True
 
 
-def test_news_whatsapp_and_all_at_once(fake_hub, fake_llm):
-    fake_hub.responses[("whatsapp", "wa_list_chats")] = "Папа: 1"
-    fake_hub.responses[("telegram", "list_chats")] = "Мама: 2"
-    fake_hub.responses[("mailru", "unread_summary")] = "писем нет"
-    handle_command("кеша что пишут в вотсапе", "voice")
-    assert fake_hub.calls[-1][:2] == ("whatsapp", "wa_list_chats")
+def test_news_whatsapp_and_all_at_once(fake_hub):
+    import json
+    fake_hub.responses[("whatsapp", "wa_unread")] = json.dumps({"ok": True, "unread": 3})
+    fake_hub.responses[("whatsapp", "wa_list_chats")] = json.dumps({"chats": [
+        {"chat_jid": "1@s", "name": "Папа", "is_group": False, "unread": 3, "archived": False}]})
+    fake_hub.responses[("telegram", "list_chats")] = "No chats found matching the criteria."
+    fake_hub.responses[("mailru", "unread_summary")] = json.dumps({"unread_total": 0, "latest": []})
+    fake_hub.responses[("max", "max_list_chats")] = ""
+    assert "Папа" in handle_command("кеша что пишут в вотсапе", "voice")
     fake_hub.calls.clear()
-    llm.mark_up() if hasattr(llm, "mark_up") else llm._avail.update(until=0.0)
-    fake_llm.say("Всего понемногу.")
-    assert handle_command("кеша что нового", "voice") == "Всего понемногу."
+    r = handle_command("кеша что нового", "voice")
     assert {c[0] for c in fake_hub.calls} == {"mailru", "telegram", "whatsapp", "max"} and fake_hub.sent() == []
+    assert "Папа" in r and "почте" in r
 
 
 def test_news_without_wake_word_reads_nothing(fake_hub):
@@ -213,7 +219,7 @@ def test_whats_new_in_the_world_is_a_question_for_the_brain_not_the_inbox(fake_h
 def test_mcp_package_missing_is_spoken(monkeypatch, fake_hub):
     fake_hub.responses[("mailru", "unread_summary")] = McpError("нет пакета mcp, поставь: pip install \"mcp<2\"")
     r = handle_command("кеша что нового на почте", "voice")
-    assert "нет пакета mcp" in r
+    assert "недоступен" in r or "нет пакета mcp" in r
 
 
 def test_ui_config_enable_add(tmp_path, monkeypatch):

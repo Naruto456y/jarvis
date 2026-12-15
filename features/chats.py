@@ -22,6 +22,41 @@ _CHANNELS = {
 _CHANNEL_RE = {k: re.compile(r"(?:\b(?:в|через|по)\s+)(?:мессенджер\w*\s+)?(?:" + v + r")\b") for k, v in _CHANNELS.items()}
 _VERB = r"^(?:напиши|отправь|скинь|передай|скажи|сообщи|черкни|отпиши|позвони|набери)\s+"
 _FILLER = {"что", "сообщение", "-", "мол", "пожалуйста", "ему", "ей"}
+# семья: в контактах не «папа», а имя; в Вотсапе - точный JID (есть тёзки). Совпадение по имени, затем по алиасам
+ALIASES = {"папа": ["valeh"]}
+WA_JIDS = {"папа": "79684473332@s.whatsapp.net", "мама": "79685999343@s.whatsapp.net",
+           "бабушка": "48452639753@s.whatsapp.net"}
+_JUNK = re.compile(r"https?://\S+|www\.\S+")
+_KEEP = re.compile(r"[^\w\s.,!?:;+%/@№-]|_")
+
+
+def say_clean(text, limit=0):
+    """Текст сообщения для озвучки: без эмодзи, кавычек, скобок и ссылок."""
+    t = _KEEP.sub(" ", _JUNK.sub(" ссылка ", str(text or "")))
+    t = " ".join(t.split())
+    if limit and len(t) > limit:
+        t = t[:limit].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return t
+
+
+def _norm(s):
+    return " ".join(re.sub(r"[\W_]+", " ", (s or "").lower().replace("ё", "е")).split())
+
+
+def _score(name, form):
+    n = _norm(name)
+    return 3 if n == form else 2 if n.startswith(form) else 1 if form in n else 0
+
+
+def _best(rows, forms, name_of):
+    """Строка, чьё имя лучше всего совпало с одной из форм (точное > начало > вхождение; личный чат > группа)."""
+    best, top = None, 0
+    for form in forms:
+        for r in rows:
+            sc = _score(name_of(r), form) - (0.5 if r.get("is_group") or str(r.get("type", "")) in ("CHAT", "CHANNEL") else 0)
+            if sc > top:
+                best, top = r, sc
+    return best if top >= 1 else None
 
 
 def blocks(text):
@@ -44,8 +79,11 @@ def _forms(name):
     from features.messenger import _nominatives
     seen = []
     for f in _nominatives(name):
+        f = _norm(f)
         if f and f not in seen:
             seen.append(f)
+    for f in list(seen):
+        seen += [a for a in ALIASES.get(f, []) if a not in seen]
     return seen
 
 
@@ -55,24 +93,37 @@ def detect(text):
 
 def find_chat(key, name):
     """-> (ссылка на чат для сервера, как зовут) или None."""
-    for form in _forms(name):
+    forms = _forms(name)
+    pool = []
+    for form in forms:
         try:
             if key == "telegram":
-                res = json.loads(hub.call("telegram", "search_contacts", {"query": form})).get("results", [])
-                if res:
-                    return res[0]["id"], res[0].get("name") or form
-            elif key == "whatsapp":
-                data = json.loads(hub.call("whatsapp", "wa_list_chats", {"limit": 200}))
-                for c in data.get("chats", []):
-                    if form in (c.get("name") or "").lower():
-                        return c["chat_jid"], c["name"]
+                pool += [dict(r, _n=r.get("name") or form) for r in
+                         json.loads(hub.call("telegram", "search_contacts", {"query": form})).get("results", [])]
+            elif key == "max":
+                pool += [dict(r, _n=r.get("title") or form) for r in
+                         blocks(hub.call("max", "max_list_chats", {"title_contains": form, "limit": 8}))]
             else:
-                res = blocks(hub.call("max", "max_list_chats", {"title_contains": form, "limit": 5}))
-                if res:
-                    return res[0]["id"], res[0].get("title") or form
+                break
         except (McpError, ValueError, KeyError):
             continue
-    return None
+        hit = _best(pool, forms, lambda r: r["_n"])
+        if hit and _score(hit["_n"], forms[0]) == 3:
+            break                                   # точное совпадение - дальше не ищем
+    if key == "whatsapp":
+        try:
+            rows = json.loads(hub.call("whatsapp", "wa_list_chats", {"limit": 200})).get("chats", [])
+        except (McpError, ValueError, KeyError):
+            return None
+        jid = next((WA_JIDS[f] for f in forms if f in WA_JIDS), None)
+        if jid:
+            return jid, next((c["name"] for c in rows if c.get("chat_jid") == jid), forms[min(1, len(forms) - 1)].capitalize())
+        hit = _best(rows, forms, lambda r: r.get("name"))
+        return (hit["chat_jid"], hit["name"]) if hit else None
+    hit = _best(pool, forms, lambda r: r["_n"]) or (pool[0] if pool and key == "telegram" else None)
+    if not hit:
+        return None
+    return (hit["id"], hit["_n"])
 
 
 def last_messages(key, chat_ref, n=3):
@@ -85,9 +136,10 @@ def last_messages(key, chat_ref, n=3):
         rows = [("я" if m.get("from_me") else (m.get("sender_name") or ""), m.get("text") or "")
                 for m in data.get("messages", [])]
     else:
-        rows = [(str(m.get("sender_name") or m.get("sender") or m.get("sender_id") or ""), m.get("text", ""))
+        rows = [(str(m.get("sender_name") or m.get("sender") or m.get("sender_id") or ""),
+                 m.get("text") or ("отправил вложение" if m.get("attaches") else ""))
                 for m in blocks(hub.call("max", "max_get_messages", {"chat_id": chat_ref, "count": n}))]
-    return "\n".join(f"{who}: {' '.join(str(t).split())[:300]}" for who, t in rows if t)
+    return ". ".join(f"{say_clean(who) or 'Он'}: {say_clean(t, 120)}" for who, t in rows if say_clean(t))
 
 
 def send_text(key, chat_ref, text):
@@ -175,9 +227,9 @@ def chat_last(text):
             found = find_chat(key, who)
             if not found:
                 continue
-            msgs = last_messages(key, found[1] if key == "whatsapp" else found[0], 3)
+            msgs = last_messages(key, found[0], 3)
         except (McpError, ValueError):
             continue
         if msgs:
-            return f"{found[1]} в {NAMES[key]}:\n{msgs}"
+            return say_clean(f"{say_clean(found[1]) or who} в {NAMES[key]}. {msgs}", 330)
     return f"Не нашёл сообщений от «{who}»."
