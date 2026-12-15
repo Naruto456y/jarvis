@@ -1,5 +1,5 @@
 """
-Ядро проекта Кеша.
+Ядро проекта Джарвис.
 Реестр команд + handle_command + шина событий + AI fallback.
 
 Конвейер распознавания handle_command (волна 2):
@@ -24,10 +24,11 @@ import time
 
 import klog
 import persona
+from persona import name_for
 import session
 import settings
 from ai_cache import cache as ai_cache
-from config import (WAKE_WORDS, AI_COMMANDS_MAX_WORDS, AI_MAX_WORDS, AI_FIX_COMMANDS, AI_FIX_MAX_WORDS,
+from config import (NAME, WAKE_WORDS, AI_COMMANDS_MAX_WORDS, AI_MAX_WORDS, AI_FIX_COMMANDS, AI_FIX_MAX_WORDS,
                     AI_ONLY_ON_ASK, BRAIN_ENABLED)
 from nlu import (normalize, apply_synonyms, fuzzy_find, is_question, has_negation,
                  has_latin, fix_mixed_script)
@@ -143,6 +144,7 @@ def unsubscribe(callback):
 
 def emit_event(source: str, text: str, response: str):
     """Разослать событие всем подписчикам."""
+    response = name_for(response)
     for cb in list(_subscribers):
         try:
             cb(source, text, response)
@@ -170,26 +172,26 @@ def _run_command_hooks(source, name, text, response):
 
 # Откуда пришла текущая команда — нужно командам вроде «напомни»
 # (напоминание из Telegram вернётся в Telegram).
-_source = contextvars.ContextVar("kesha_source", default="app")
+_source = contextvars.ContextVar("jarvis_source", default="app")
 
 
 def current_source() -> str:
     return _source.get()
 
 
-# False — голос без слова «Кеша» (фон, ТВ): опасные команды вроде «пока» не выполняем.
-_woke = contextvars.ContextVar("kesha_woke", default=True)
+# False — голос без слова «Джарвис» (фон, ТВ): опасные команды вроде «пока» не выполняем.
+_woke = contextvars.ContextVar("jarvis_woke", default=True)
 
 
 def current_woke() -> bool:
     return _woke.get()
 
 
-def announce(text: str, title: str = "Кеша", speak: bool = True, notify_user: bool = True):
-    """Кеша говорит сама, без запроса: напоминание, будильник, таймер.
-    Сообщение уходит в UI (источник "kesha"), во всплывашку Windows и в динамики."""
+def announce(text: str, title: str = NAME, speak: bool = True, notify_user: bool = True):
+    """Джарвис говорит сам, без запроса: напоминание, будильник, таймер.
+    Сообщение уходит в UI (источник "jarvis"), во всплывашку Windows и в динамики."""
     text = localize(text)
-    emit_event("kesha", "", text)
+    emit_event("jarvis", "", text)
     if notify_user:
         try:
             from notify import notify
@@ -251,7 +253,7 @@ def _commands_hint() -> str:
 
 
 _AI_RULES = (
-    "Ниже фразы-команды, которые Кеша умеет выполнять. Если пользователь просит одну из них "
+    "Ниже фразы-команды, которые Джарвис умеет выполнять. Если пользователь просит одну из них "
     "другими словами (перефразирование, сленг, опечатка), ответь ровно одной строкой: "
     "CMD: <фраза из списка> — добавь параметры пользователя (запрос, город, число), "
     "больше ничего не пиши. Если это вопрос или разговор, а не команда — просто ответь, без CMD. "
@@ -266,7 +268,7 @@ _AI_RULES = (
 
 
 def _build_prompt(text: str, context: str, with_commands: bool) -> str:
-    parts = ["Ты голосовой помощник Кеша. Отвечай кратко и по делу. Без смайликов. "
+    parts = [f"Ты голосовой помощник {NAME}. Отвечай кратко и по делу. Без смайликов. "
              f"Ответ — одно короткое предложение, не длиннее {AI_MAX_WORDS} слов."]
     if settings.get("language") == "en":
         parts.append("Отвечай на английском языке.")
@@ -349,7 +351,7 @@ _LANG_NAMES = {"en": "английский"}
 
 
 def translate(text: str, lang: str = "en") -> str:
-    """Перевести ответ Кеши (GigaChat, с кэшем). Не вышло — вернуть как есть."""
+    """Перевести ответ Джарвиса (GigaChat, с кэшем). Не вышло — вернуть как есть."""
     if not text or not AI_AVAILABLE or _gig is None:
         return text
     key = f"tr:{lang}:{text}"
@@ -379,7 +381,7 @@ def localize(response: str) -> str:
 #  ХЕЛПЕРЫ
 # ============================================================
 def remove_wake_words(text: str) -> str:
-    # «Кеша, запиши: ...» -> «запиши: ...»; знаки в конце не трогаем — их печатает «напечатай».
+    # «Джарвис, запиши: ...» -> «запиши: ...»; знаки в конце не трогаем — их печатает «напечатай».
     # По целым словам: «очисти кэш» и «кешбэк» больше не портятся.
     from wake_text import strip_wake
     return strip_wake(text.lower())
@@ -408,7 +410,7 @@ def _exact(text: str, allow_risky: bool = True):
     return None
 
 
-# управление компьютером без «Кеша», как у Алисы: «громче», «пауза», «дальше», «скролл вниз»
+# управление компьютером без «Джарвис», как у Алисы: «громче», «пауза», «дальше», «скролл вниз»
 QUICK_CONTROL = {
     "volume_up", "volume_down", "set_volume", "mute", "unmute",
     "music_pause", "music_resume", "music_next", "music_prev",
@@ -438,7 +440,7 @@ def quick_control(text: str):
             print(f"[{cmd['name']}] Ошибка: {e}")
             continue
         if resp is not None:
-            klog.phrase("RUN", "voice", q, f"{cmd['name']} без «Кеша»")
+            klog.phrase("RUN", "voice", q, f"{cmd['name']} без «Джарвис»")
             return cmd["name"], resp
     return None
 
@@ -591,11 +593,11 @@ def _ask_ai(clean: str, source: str, sess):
 
 
 def _ai_fix(clean: str, source: str, sess):
-    """Фраза без «Кеша» в окне команд (сразу после команды), локально не поняли.
+    """Фраза без «Джарвис» в окне команд (сразу после команды), локально не поняли.
     GigaChat только исправляет её в команду («новая вкладочка» -> «новая вкладка»);
     свободный ответ не озвучиваем — это мог быть фон."""
     if not AI_FIX_COMMANDS or len(clean.split()) > AI_FIX_MAX_WORDS or not AI_AVAILABLE:
-        klog.phrase("UNKNOWN", source, clean, "без слова «Кеша» — GigaChat не спрашиваю")
+        klog.phrase("UNKNOWN", source, clean, "без слова «Джарвис» — GigaChat не спрашиваю")
         return None
     norm = normalize(clean)
     ctx = sess.context() if session.looks_like_followup(norm) else ""
@@ -605,7 +607,7 @@ def _ai_fix(clean: str, source: str, sess):
     # исправление, а не выдумка: в команде должно остаться слово, похожее на сказанное
     # («вкл муззыку» -> «включи музыку» да; «ребята теай» -> «скролл вниз» — нет, это фон)
     if not rewritten or not _shares_word(norm, normalize(rewritten)):
-        klog.phrase("UNKNOWN", source, clean, f"без «Кеша»: ИИ предложил {rewritten!r} — не похоже, не выполняю")
+        klog.phrase("UNKNOWN", source, clean, f"без «Джарвис»: ИИ предложил {rewritten!r} — не похоже, не выполняю")
         return None
     hit = _exact(rewritten, allow_risky=False)
     if hit:
@@ -637,7 +639,7 @@ corrector.vocab = _command_vocab
 
 
 def _learn_fix(heard: str, right: str, source: str):
-    """Пара «услышано -> команда»: со второго раза Кеша чинит её сама, без GigaChat."""
+    """Пара «услышано -> команда»: со второго раза Джарвис чинит её сам, без GigaChat."""
     try:
         if corrector.note_fix(heard, right):
             klog.phrase("LEARNED_FIX", source, heard, f"теперь это «{right}»")
@@ -678,7 +680,7 @@ def split_commands(clean: str) -> list:
 # ============================================================
 #  ГЛАВНАЯ ФУНКЦИЯ
 # ============================================================
-# ---------- вопросы Кеши и ответы на них (dialog.py) ----------
+# ---------- вопросы Джарвиса и ответы на них (dialog.py) ----------
 ASK_TTL = dialog.TTL
 
 
@@ -700,12 +702,12 @@ def ai_ready() -> bool:
 
 
 def has_pending(source: str = "voice") -> bool:
-    """Кеша ждёт ответа на вопрос: слово «Кеша» не нужно (голосовой цикл)."""
+    """Джарвис ждёт ответа на вопрос: слово «Джарвис» не нужно (голосовой цикл)."""
     return dialog.peek(source) is not None
 
 
 def followup_open(source: str = "voice") -> bool:
-    """Нейросеть только что ответила: короткий вопрос вдогонку принимается без «Кеша»."""
+    """Нейросеть только что ответила: короткий вопрос вдогонку принимается без «Джарвис»."""
     return session.get(source).followup_open()
 
 
@@ -726,7 +728,7 @@ def _covers_command(norm: str) -> bool:
 
 
 def _answer_question(clean, source):
-    """Ответ на вопрос Кеши -> строка / Question / _Rerun, или None: это не ответ (вопрос закрыт)."""
+    """Ответ на вопрос Джарвиса -> строка / Question / _Rerun, или None: это не ответ (вопрос закрыт)."""
     q = dialog.pop(source)                          # любая следующая фраза закрывает вопрос
     if q is None:
         return None
@@ -819,7 +821,7 @@ _DETAIL = {"подробнее", "расскажи подробнее", "а по
            "расскажи поподробнее"}
 
 # личное в ответе (почта, мессенджеры, TickTick): ответ не пишем в журнал и не отдаём облачной нейросети
-_private = contextvars.ContextVar("kesha_private", default=False)
+_private = contextvars.ContextVar("jarvis_private", default=False)
 
 
 def mark_private():
@@ -855,7 +857,7 @@ def run_phrase(phrase: str, source: str = "app", allow_risky: bool = False):
 
 
 def _followup_brain(clean, source, sess):
-    """Фраза без «Кеша» сразу после ответа нейросети («а сколько ему лет?»): только чтение."""
+    """Фраза без «Джарвис» сразу после ответа нейросети («а сколько ему лет?»): только чтение."""
     norm = normalize(clean)
     if not sess.followup_open() or len(norm.split()) > 8:
         return None
@@ -865,12 +867,17 @@ def _followup_brain(clean, source, sess):
 
 
 def handle_command(text: str, source: str = "app", ai: bool = True, _shown: str = None) -> str:
+    """Принимает команду от любого интерфейса (см. _handle_command); имя в ответе — как у выбранного ассистента."""
+    return name_for(_handle_command(text, source, ai, _shown))
+
+
+def _handle_command(text: str, source: str = "app", ai: bool = True, _shown: str = None) -> str:
     """
     Принимает команду от любого интерфейса.
     :param source: "app" | "telegram" | "alice" | "website" | "voice"
-    :param ai: False — только локальные команды, без нейросети (голос без слова «Кеша»:
+    :param ai: False — только локальные команды, без нейросети (голос без слова «Джарвис»:
                фоновая речь из телевизора не должна превращаться в команды). Не нашлось — "".
-    Возвращает строку; если Кеша задала вопрос, это dialog.Question (подкласс str).
+    Возвращает строку; если Джарвис задал вопрос, это dialog.Question (подкласс str).
     """
     if not text or not text.strip():
         return ""

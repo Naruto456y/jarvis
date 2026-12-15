@@ -16,7 +16,7 @@
   .wrap { display:grid; grid-template-columns:minmax(320px,1fr) 420px; gap:0; min-height:calc(100vh - 66px); }
   .stage { display:flex; flex-direction:column; align-items:center; padding:24px 16px; gap:18px; transition:background .4s; }
   .stage.bg-dark { background:radial-gradient(circle at 50% 40%, #16213A 0%, var(--bg) 70%); }
-  .stage.bg-kesha { background:#4B3FBF; }
+  .stage.bg-jarvis { background:#4B3FBF; }
   .stage.bg-light { background:linear-gradient(135deg,#F6FCFF,#DCEBFF); }
   .stage .reactor { max-width:440px; }
   .status { font-weight:800; letter-spacing:3px; font-size:15px; transition:color .3s; }
@@ -64,7 +64,7 @@
 <body>
 <header>
   <h1>⚛ Редактор реактора</h1>
-  <span class="hint">Меняй цвета и анимации — всё сохраняется в Кешу само и сразу видно в её окне.</span>
+  <span class="hint">Меняй цвета и анимации — всё сохраняется в Джарвиса само и сразу видно в её окне.</span>
   <div class="actions">
     <button class="btn primary" id="saveNow">Сохранить</button>
     <button class="btn ghost" id="resetAll">Сбросить всё</button>
@@ -77,12 +77,12 @@
     <div class="status" id="status">ЖДУ</div>
     <div class="tabs" id="tabs"></div>
     <div class="row">
-      <button class="btn" id="demo">▶ Демо: «Кеша, какая погода?»</button>
+      <button class="btn" id="demo">▶ Демо: «Джарвис, какая погода?»</button>
       <label class="toggle"><input type="checkbox" id="cycle"> автопрогон состояний</label>
       <label class="toggle">фон
         <select id="bg">
           <option value="dark">тёмный</option>
-          <option value="kesha">окно Кеши</option>
+          <option value="jarvis">окно Джарвиса</option>
           <option value="light">светлый</option>
         </select>
       </label>
@@ -122,7 +122,7 @@
 <script src="reactor_config.js"></script>
 <script src="reactor.js"></script>
 <script>
-const KEY = 'kesha-reactor-editor';
+const KEY = 'jarvis-reactor-editor';
 const COLOR_FIELDS = [['main', 'Основной'], ['accent', 'Блики'], ['core', 'Ядро'], ['glow', 'Свечение']];
 const SLIDERS = [
   ['glowSize', 'Свечение', 0, 90, 1, 'px'],
@@ -147,16 +147,16 @@ function load() {
   return reactorConfig();
 }
 let _saveT = null;
-function saveToKesha(loud) {
+function saveToJarvis(loud) {
   fetch('/api/set', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({key: 'reactor', value: cfg})})
-    .then(r => { if (!r.ok) throw new Error(r.status); toast('Сохранено ✔ — уже в окне Кеши'); })
-    .catch(() => toast('Не сохранилось: Кеша не запущена или сайт открыт не из неё'));
+    .then(r => { if (!r.ok) throw new Error(r.status); toast('Сохранено ✔ — уже в окне Джарвиса'); })
+    .catch(() => toast('Не сохранилось: Джарвис не запущен или сайт открыт не из неё'));
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {}
   clearTimeout(_saveT);      // автосохранение после паузы, чтобы ползунки не заваливали запросами
-  _saveT = setTimeout(saveToKesha, 600);
+  _saveT = setTimeout(saveToJarvis, 600);
 }
 
 function mix(hex, to, t) {
@@ -289,7 +289,7 @@ $('resetAll').onclick = () => {
 // ---------- экспорт / импорт ----------
 const configText = () => JSON.stringify(cfg, null, 2);
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
-$('saveNow').onclick = () => saveToKesha(true);
+$('saveNow').onclick = () => saveToJarvis(true);
 
 buildReactor(reactor);
 renderTabs();

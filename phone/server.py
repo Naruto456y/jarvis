@@ -1,12 +1,12 @@
-"""Кеша в телефонном режиме: ядро (core.handle_command) за маленьким HTTP-входом.
+"""Джарвис в телефонном режиме: ядро (core.handle_command) за маленьким HTTP-входом.
 
 Запуск в Termux:   python phone/server.py
-Проверка на ноуте: KESHA_FORCE_STUBS=1 python phone/server.py
+Проверка на ноуте: JARVIS_FORCE_STUBS=1 python phone/server.py
 
 POST /api/command  {"text": "..."}  ->  {"result": "..."}
 GET  /health                        ->  {"ok": true}
 
-Слушает только 127.0.0.1: к серверу ходит приложение Кеша на этом же телефоне.
+Слушает только 127.0.0.1: к серверу ходит приложение Джарвис на этом же телефоне.
 Windows-модули (keyboard, mouse, psutil, AppOpener) подменяются заглушками из phone/stubs,
 rapidfuzz — версией на difflib.
 """
@@ -20,14 +20,14 @@ ROOT = os.path.dirname(HERE)
 STUBS = os.path.join(HERE, "stubs")
 
 # Заглушки в конец пути: настоящий модуль, если он есть, побеждает.
-# KESHA_FORCE_STUBS=1 ставит их в начало (проверка телефонного режима на ноуте).
-if os.environ.get("KESHA_FORCE_STUBS") == "1":
+# JARVIS_FORCE_STUBS=1 ставит их в начало (проверка телефонного режима на ноуте).
+if os.environ.get("JARVIS_FORCE_STUBS") == "1":
     sys.path.insert(0, STUBS)
 else:
     sys.path.append(STUBS)
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
-os.environ.setdefault("KESHA_PHONE", "1")
+os.environ.setdefault("JARVIS_PHONE", "1")
 
 for _s in (sys.stdout, sys.stderr):
     try:
@@ -39,7 +39,7 @@ import core  # noqa: E402
 import commands  # noqa: E402,F401  регистрация команд
 import features  # noqa: E402,F401
 
-PORT = int(os.environ.get("KESHA_PHONE_PORT", "8765"))
+PORT = int(os.environ.get("JARVIS_PHONE_PORT", "8765"))
 
 
 def commands_json():
@@ -57,7 +57,7 @@ def commands_json():
 
 
 def wake_split(text):
-    """Есть ли в фразе слово «Кеша»: {woke, rest} (тот же разбор, что и у голоса на ПК)."""
+    """Есть ли в фразе слово «Джарвис»: {woke, rest} (тот же разбор, что и у голоса на ПК)."""
     import wake_text
     woke = bool(wake_text.find_wake(text))
     return {"woke": woke, "rest": wake_text.strip_wake(text) if woke else text.strip()}
@@ -112,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"[phone] Кеша слушает http://127.0.0.1:{PORT}", flush=True)
+    print(f"[phone] Джарвис слушает http://127.0.0.1:{PORT}", flush=True)
     srv.serve_forever()
 
 

@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-os.environ["WAKE_PROFILE"] = "kesha"   # тесты написаны на «Кеше», «Джарвис» — в test_wake_jarvis.py
+os.environ["ASSISTANT"] = "kesha"   # тесты написаны на «Кеше» (режим kesha); «Джарвис» — в test_wake_jarvis.py
 
 # как в main.py: onnxruntime грузим ДО pygame/Qt (их msvcp140 ломает onnxruntime: access violation)
 try:
@@ -144,7 +144,7 @@ def _stub_network(monkeypatch):
 @pytest.fixture(autouse=True)
 def isolated_state(tmp_path, monkeypatch, no_real_side_effects):
     """Тесты не трогают реальные logs/, data/ и не показывают всплывашки."""
-    klog.set_path(tmp_path / "kesha.log")
+    klog.set_path(tmp_path / "jarvis.log")
     monkeypatch.setattr(ai_cache.cache, "path", tmp_path / "ai_cache.json")
     monkeypatch.setattr(ai_cache.cache, "_data", None)
     settings.use_file(tmp_path / "settings.json")

@@ -29,7 +29,7 @@ GOOGLE_TIMEOUT = 4      # с; gTTS из России отвечает 7–10 с 
 
 
 def _tmp(ext):
-    return os.path.join(tempfile.gettempdir(), "kesha_%d_%d.%s" % (
+    return os.path.join(tempfile.gettempdir(), "jarvis_%d_%d.%s" % (
         int(time.time() * 1000), threading.get_ident() % 10000, ext))
 
 

@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Дизайн Кеши</title>
+<title>Дизайн Джарвиса</title>
+<script src="persona.js"></script>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
 html,body { height:100%; background:#0b1020; color:#DFFFFF; font-family:'Segoe UI',Roboto,sans-serif; }
@@ -46,7 +47,7 @@ const frame = document.getElementById('preview');
 
 function say(t) { document.getElementById('msg').textContent = t; }
 function pushPreview() {
-  try { frame.contentWindow.postMessage({kesha_design: cur}, '*'); } catch (e) {}
+  try { frame.contentWindow.postMessage({jarvis_design: cur}, '*'); } catch (e) {}
 }
 function fill() {
   keys.forEach(k => {
@@ -65,8 +66,8 @@ frame.addEventListener('load', pushPreview);
 function save() {
   fetch('/api/set', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({key: 'design', value: cur})})
-    .then(r => say(r.ok ? 'Сохранено ✔ — применится в окне Кеши' : 'Не удалось сохранить'))
-    .catch(() => say('Нет связи с Кешей — она запущена?'));
+    .then(r => say(r.ok ? 'Сохранено ✔ — применится в окне Джарвиса' : 'Не удалось сохранить'))
+    .catch(() => say('Нет связи с Джарвисом — он запущен?'));
 }
 function resetAll() { cur = Object.assign({}, DESIGN_DEFAULTS); fill(); say('Сброшено — нажми «Сохранить»'); }
 

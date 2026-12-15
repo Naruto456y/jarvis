@@ -85,7 +85,7 @@ def test_no_barge_when_setting_off(loop):
     assert vl.ww.barge_calls == 0 and not stopped
 
 
-def test_no_barge_when_kesha_says_her_name(loop, monkeypatch):
+def test_no_barge_when_jarvis_says_her_name(loop, monkeypatch):
     """В ответе есть «Кеша» — микрофон не слушаем, иначе она перебьёт сама себя."""
     from voice import listener
     make, calls, said, stopped = loop

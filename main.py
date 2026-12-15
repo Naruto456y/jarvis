@@ -1,8 +1,14 @@
-"""Точка входа проекта Кеша."""
+"""Точка входа проекта Джарвис."""
 import ctypes
-# один AppUserModelID с ярлыком «Кеша» (tools/install_shortcuts.py): закреплённый значок
-# и окно Кеши — одна кнопка на панели задач, с логотипом Кеши, а не питона
-APP_ID = "Yusuf.Kesha.VoiceAssistant.1.0"
+import os
+
+# КТО ОН: "jarvis" или "kesha". От этой переменной зависят имя в интерфейсе и ответах, логотип,
+# значок, слово-активатор. Переменная окружения ASSISTANT, если задана, главнее.
+ASSISTANT = "jarvis"
+os.environ.setdefault("ASSISTANT", ASSISTANT)
+# один AppUserModelID с ярлыком «Джарвис» (tools/install_shortcuts.py): закреплённый значок
+# и окно Джарвиса — одна кнопка на панели задач, с логотипом Джарвиса, а не питона
+APP_ID = "Yusuf.Jarvis.VoiceAssistant.1.0"
 try:
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
 except Exception:
@@ -13,7 +19,7 @@ import atexit
 import os
 
 # torch и onnxruntime по умолчанию берут все 14 ядер и крутят их вхолостую на каждом
-# крошечном прогоне (детектор «Кеша» каждые 80 мс): ~2 ядра CPU постоянно. Два потока хватает.
+# крошечном прогоне (детектор «Джарвис» каждые 80 мс): ~2 ядра CPU постоянно. Два потока хватает.
 # Ставим до импорта numpy/torch — потом настройку уже не прочитают.
 for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_var, "2")
@@ -23,14 +29,14 @@ import sys
 import threading
 import time
 
-# Kesha.exe запускает pythonw — консоли нет, sys.stdout = None. Пишем вывод в logs/console.log.
+# Jarvis.exe запускает pythonw — консоли нет, sys.stdout = None. Пишем вывод в logs/console.log.
 if sys.stdout is None or sys.stderr is None:
     _log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
     os.makedirs(_log_dir, exist_ok=True)
     _path = os.path.join(_log_dir, "console.log")
     if os.path.exists(_path) and os.path.getsize(_path) > 5_000_000:
         os.replace(_path, _path + ".old")
-    # "a", не "w": вторая копия (клик по значку, когда Кеша уже работает) не затирает лог первой
+    # "a", не "w": вторая копия (клик по значку, когда Джарвис уже работает) не затирает лог первой
     _console = open(_path, "a", encoding="utf-8", buffering=1)
     sys.stdout = sys.stdout or _console
     sys.stderr = sys.stderr or _console
@@ -100,7 +106,7 @@ def _on_signal(signum, frame):
 
 atexit.register(_cleanup)
 import lifecycle
-lifecycle.on_exit(_cleanup)       # «Кеша, пока» закрывает всё и убивает ngrok
+lifecycle.on_exit(_cleanup)       # «Джарвис, пока» закрывает всё и убивает ngrok
 signal.signal(signal.SIGINT, _on_signal)
 signal.signal(signal.SIGTERM, _on_signal)
 if hasattr(signal, "SIGBREAK"):
@@ -140,7 +146,7 @@ def run_desktop(minimized=False):
 
 
 def _show_running_window():
-    """Клик по значку, когда Кеша уже работает: развернуть и показать её окно."""
+    """Клик по значку, когда Джарвис уже работает: развернуть и показать его окно."""
     try:
         from config import DESKTOP_TITLE
         user32 = ctypes.windll.user32
@@ -169,12 +175,12 @@ def main():
     ])
     run_all = args.all or no_flags
 
-    # одна Кеша на ПК: две слушают один микрофон (команды по два раза) и ловят Telegram Conflict
+    # один Джарвис на ПК: два слушают один микрофон (команды по два раза) и ловят Telegram Conflict
     global _instance_mutex, _shutdown_done
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    _instance_mutex = kernel32.CreateMutexW(None, False, "Global\\KeshaAssistant")
+    _instance_mutex = kernel32.CreateMutexW(None, False, "Global\\JarvisAssistant")
     if ctypes.get_last_error() == 183:                        # ERROR_ALREADY_EXISTS
-        print("[main] Кеша уже запущена — вторую копию не запускаю, показываю окно.")
+        print("[main] Джарвис уже запущен — вторую копию не запускаю, показываю окно.")
         _show_running_window()
         _shutdown_done = True                                 # у копии нечего чистить
         sys.exit(1)

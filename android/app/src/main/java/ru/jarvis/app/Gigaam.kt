@@ -1,4 +1,4 @@
-package ru.kesha.app
+package ru.jarvis.app
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
@@ -9,9 +9,9 @@ import java.nio.FloatBuffer
 import java.nio.LongBuffer
 
 /**
- * Распознавание GigaAM v3 (e2e CTC, int8) на телефоне: те же ONNX-файлы, что у Кеши на ПК.
+ * Распознавание GigaAM v3 (e2e CTC, int8) на телефоне: те же ONNX-файлы, что у Джарвиса на ПК.
  *   waveform -> preprocessor.onnx (gigaam_v3 из onnx-asr) -> model.onnx -> CTC greedy -> текст.
- * Модель (225 МБ) лежит не в APK, а в /sdcard/Android/data/ru.kesha.app/files/gigaam/{model.onnx,vocab.txt}.
+ * Модель (225 МБ) лежит не в APK, а в /sdcard/Android/data/ru.jarvis.app/files/gigaam/{model.onnx,vocab.txt}.
  */
 class Gigaam(ctx: Context) {
     private val env = OrtEnvironment.getEnvironment()

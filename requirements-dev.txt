@@ -1,2 +1,2 @@
-# сборка Kesha.exe
+# сборка Jarvis.exe
 pyinstaller

@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 import settings
 
 PORT = 8765
-UI_DIR = Path(__file__).parent / os.environ.get("KESHA_UI", "ui_naru")
+UI_DIR = Path(__file__).parent / os.environ.get("JARVIS_UI", "ui_naru")
 EDITABLE = ("design", "reactor", "reactor_naru", "icon")   # что разрешено менять через сайт (reactor_naru — реактор превью Naru)
 _server = None
 

@@ -1,5 +1,5 @@
 """
-Озвучка ответов Кеши (pygame). Движок выбирается настройкой «voice»
+Озвучка ответов Джарвиса (pygame). Движок выбирается настройкой «voice»
 (google / female / male / robot), язык — настройкой «language».
 Тихий режим (settings «silent») — не говорим вслух, ответ остаётся текстом.
 Длительность mp3 — точная, через mutagen; wav — по заголовку.
@@ -146,7 +146,7 @@ class Speaker:
         return was
 
     def speech_left(self):
-        """Сколько секунд Кеша ещё будет говорить (микрофон закрыт)."""
+        """Сколько секунд Джарвис ещё будет говорить (микрофон закрыт)."""
         with self._lock:
             return max(0.0, self.mic_blocked_until - time.time())
 
@@ -169,6 +169,6 @@ speech_left = speaker.speech_left
 
 
 def mic_closed():
-    """Микрофон не слушаем: Кеша говорит сама или пользователь выключил микрофон кнопкой."""
+    """Микрофон не слушаем: Джарвис говорит сам или пользователь выключил микрофон кнопкой."""
     import settings
     return speaker.is_mic_blocked() or bool(settings.get("mic_muted"))

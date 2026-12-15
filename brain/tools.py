@@ -8,7 +8,7 @@
   3. risky-команды через run_command - только после «да» с названием команды;
   4. личное (private) видит только локальная модель - ставит флаг state.private;
   5. в лог идут только имена инструментов и время (см. agent.py);
-  6. без слова «Кеша» (state.woke = False) действия недоступны.
+  6. без слова «Джарвис» (state.woke = False) действия недоступны.
 """
 
 import json
@@ -30,7 +30,7 @@ class TurnState:
         self.source = source
         self.woke = woke
         self.text = text                 # что сказал пользователь (для «прямо попросил»)
-        self.read_only = read_only       # вопрос вдогонку без «Кеша»: только чтение
+        self.read_only = read_only       # вопрос вдогонку без «Джарвис»: только чтение
         self.untrusted = False           # прочитан чужой текст
         self.private = False             # прочитано личное
         self.used = []                   # имена вызванных инструментов
@@ -249,7 +249,7 @@ def whatsapp_send(args, state):
 
 # ---------- выбор и запуск ----------
 def specs(state: TurnState) -> list:
-    """Что показываем модели. Вопрос вдогонку без «Кеша» - только чтение."""
+    """Что показываем модели. Вопрос вдогонку без «Джарвис» - только чтение."""
     out = []
     for t in REGISTRY.values():
         if state.read_only and (t.writes or t.name == "run_command"):
@@ -292,7 +292,7 @@ def execute(name, raw_args, state: TurnState) -> str:
         return "Не хватает аргументов."
     if is_action(tool):
         if not state.woke or state.read_only:                       # правило 6
-            return "Действия недоступны без слова «Кеша»."
+            return "Действия недоступны без слова «Джарвис»."
         if state.untrusted:                                         # правило 1
             return "Действия выключены: в этом ходе прочитан чужой текст. Скажи пользователю, что нужно повторить просьбу."
     state.used.append(name)

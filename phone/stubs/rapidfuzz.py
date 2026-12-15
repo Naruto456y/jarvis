@@ -1,6 +1,6 @@
 """Запасной rapidfuzz на difflib: настоящий не собирается в Termux (нужны C++/cmake).
 
-Реализовано только то, что использует Кеша: fuzz.ratio, fuzz.WRatio, process.extractOne.
+Реализовано только то, что использует Джарвис: fuzz.ratio, fuzz.WRatio, process.extractOne.
 """
 from difflib import SequenceMatcher
 

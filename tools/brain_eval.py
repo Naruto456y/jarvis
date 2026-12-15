@@ -26,7 +26,7 @@ _real_get, _real_post = requests.get, requests.post
 
 import dry_run  # noqa: E402
 
-TMP = Path(tempfile.mkdtemp(prefix="kesha_eval_"))
+TMP = Path(tempfile.mkdtemp(prefix="jarvis_eval_"))
 core = dry_run._stub_everything(TMP)
 requests.get, requests.post = _real_get, _real_post     # Ollama живая; наружу больше ничего не ходит
 _orig_get, _orig_post = _real_get, _real_post

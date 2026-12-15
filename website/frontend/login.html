@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>Вход в Кеша</title>
+    <title>Вход в Джарвис</title>
+    <script src="/persona.js"></script>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <div class="login-container">
-        <h1>🧸 Кеша</h1>
+        <h1>🧸 Джарвис</h1>
         <p>Введите пароль для доступа к управлению компьютером</p>
         <input type="password" id="passwordInput" placeholder="Пароль" autofocus>
         <button onclick="login()">Войти</button>
@@ -27,7 +28,7 @@
             if (response.ok) {
                 const data = await response.json();
                 if (data.success) {
-                    localStorage.setItem('kesha_password', password);
+                    localStorage.setItem('jarvis_password', password);
                     window.location.href = '/chat';
                 } else {
                     document.getElementById('errorMessage').classList.add('show');

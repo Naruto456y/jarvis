@@ -1,5 +1,5 @@
 // ====== Проверка пароля и загрузка истории ======
-const PASSWORD = localStorage.getItem('kesha_password');
+const PASSWORD = localStorage.getItem('jarvis_password');
 if (!PASSWORD) {
     window.location.href = '/';
 }
@@ -85,7 +85,7 @@ async function sendCommand(text) {
             body: JSON.stringify({ command: commandText })
         });
         if (response.status === 401) {
-            localStorage.removeItem('kesha_password');
+            localStorage.removeItem('jarvis_password');
             window.location.href = '/';
             return;
         }
@@ -124,7 +124,7 @@ async function sendQuiet(commandText) {
             body: JSON.stringify({ command: commandText })
         });
         if (r.status === 401) {
-            localStorage.removeItem('kesha_password');
+            localStorage.removeItem('jarvis_password');
             window.location.href = '/';
         }
     } catch (e) { /* пропускаем кадр */ }
@@ -387,12 +387,12 @@ document.getElementById('keyInput').addEventListener('keypress', (e) => {
 
 // ====== Выход ======
 function logout() {
-    localStorage.removeItem('kesha_password');
+    localStorage.removeItem('jarvis_password');
     localStorage.removeItem('chatHistory');
     window.location.href = '/';
 }
 
-// ====== Состояние Кеши в реальном времени (WebSocket /ws) ======
+// ====== Состояние Джарвиса в реальном времени (WebSocket /ws) ======
 const STATE_LABELS = {
     IDLE: 'ждёт', WAKE: 'слышит', LISTENING: 'слушает', THINKING: 'думает',
     SPEAKING: 'говорит', ERROR: 'ошибка', OFFLINE: 'нет связи'
@@ -404,7 +404,7 @@ function setStatus(state, info) {
     if (!box || !label) return;
     box.dataset.state = STATE_LABELS[state] ? state : 'IDLE';
     label.textContent = STATE_LABELS[state] || state;
-    box.title = (info && (info.error || info.text)) || 'Что сейчас делает Кеша';
+    box.title = (info && (info.error || info.text)) || 'Что сейчас делает Джарвис';
 }
 
 let wsRetry = 1000;
@@ -422,7 +422,7 @@ function connectWS() {
         try { d = JSON.parse(event.data); } catch (e) { return; }
         if (d.type === 'state') {
             setStatus(d.state, d.info);
-        } else if (d.type === 'message' && d.source === 'kesha') {
+        } else if (d.type === 'message' && d.source === 'jarvis') {
             addMessage('⏰ ' + d.response, 'bot');   // напоминание / будильник / таймер
         }
     };

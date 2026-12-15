@@ -1,9 +1,9 @@
 """
-Слово «Кеша» на openWakeWord (бесплатно, офлайн, Apache-2.0).
+Слово «Джарвис» на openWakeWord (бесплатно, офлайн, Apache-2.0).
 
 Готовая сеть openWakeWord (melspectrogram + embedding, 2.4 МБ ONNX, обучена Google на
 тысячах часов речи) превращает звук в «смысловые» признаки, а поверх неё учится
-крошечная голова (≈200 тыс. параметров) на твоих записях «Кеша». Поэтому хватает
+крошечная голова (≈200 тыс. параметров) на твоих записях «Джарвис». Поэтому хватает
 40 записей, а работа в фоне стоит ~2 мс CPU на каждые 80 мс звука.
 
 Обучение: python tools/train_oww.py all. Голова: data/wake/oww_head.pt.
@@ -22,7 +22,7 @@ OWW_DIR = DATA_DIR / "wake" / "oww"            # сети признаков о�
 HEAD_PATH = WAKE_DIR / "oww_head.pt"
 RATE = 16000
 CHUNK = 1280            # 80 мс — шаг openWakeWord
-WAKE_KEEP = int(1.8 * RATE)   # столько звука до срабатывания отдаём в запись команды (там и «Кеша»)
+WAKE_KEEP = int(1.8 * RATE)   # столько звука до срабатывания отдаём в запись команды (там и «Джарвис»)
 FRAMES = 16             # окно головы: 16 эмбеддингов ≈ 1.3 с
 CLIP = 32000            # 2 с звука дают ровно 16 эмбеддингов
 EMB = 96
@@ -30,7 +30,7 @@ EMB = 96
 WARMUP = 12
 _URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/{}.onnx"
 FEATURE_MODELS = ("melspectrogram", "embedding_model")
-# короткая фраза в потоке (для команд без «Кеша»: «громче», «пауза»): громче фона на 12 дБ,
+# короткая фраза в потоке (для команд без «Джарвис»: «громче», «пауза»): громче фона на 12 дБ,
 # 0.3–2.5 с, конец — 0.4 с тишины
 PHRASE_DB, PHRASE_MIN, PHRASE_MAX, PHRASE_GAP = 12.0, 4, 31, 5
 
@@ -91,11 +91,11 @@ def stream_scores(net, fe, wav):
 
 
 class OwwWakeDetector:
-    """Две ступени: оценка >= threshold — сразу «Кеша»; оценка >= soft_threshold
+    """Две ступени: оценка >= threshold — сразу «Джарвис»; оценка >= soft_threshold
     (далеко, нечётко, но и «Наташа» тоже) — когда звук закончился, последние 1.8 с
-    проверяет verify(int16, пик) (GigaAM: распознал ли «Кеша»)."""
+    проверяет verify(int16, пик) (GigaAM: распознал ли «Джарвис»)."""
     label = f"openWakeWord «{WAKE['name']}»"
-    supports_on_wake = True     # wait_for_wake(on_wake=...) и запись с самого «Кеша» (wake_audio)
+    supports_on_wake = True     # wait_for_wake(on_wake=...) и запись с самого «Джарвис» (wake_audio)
 
     def __init__(self, head_path=HEAD_PATH, device=None, hits_needed=2, verify=None, soft_threshold=0.5,
                  on_phrase=None, also=None):
@@ -109,7 +109,7 @@ class OwwWakeDetector:
         self.fe = feature_extractor()
         self.device, self.hits_needed = device, hits_needed
         self.verify, self.soft_threshold = verify, soft_threshold
-        self.on_phrase = on_phrase      # on_phrase(int16) — короткая фраза без «Кеша»
+        self.on_phrase = on_phrase      # on_phrase(int16) — короткая фраза без «Джарвис»
         self._floor = -60.0
         self.last_score, self.last_event = 0.0, None
         self._stop = False
@@ -127,7 +127,7 @@ class OwwWakeDetector:
         self._warm = WARMUP
         self._voiced = self._quiet = 0
         self._woke = False
-        self.wake_audio = None      # звук с «Кеша» до сих пор — начало записи команды
+        self.wake_audio = None      # звук с «Джарвис» до сих пор — начало записи команды
         self.wake_text = ""         # что услышала проверка GigaAM («кеша» или уже с командой)
 
     def feed(self, chunk_int16, hits):
@@ -215,7 +215,7 @@ class OwwWakeDetector:
 
     def wait_for_wake(self, timeout=None, should_pause=None, on_wake=None):
         """on_wake() — приглушить звук и «бульк»: делаем это в потоке, а микрофон дальше пишем
-        в wake_audio. Иначе «Кеша, открой браузер» одним духом теряло начало команды."""
+        в wake_audio. Иначе «Джарвис, открой браузер» одним духом теряло начало команды."""
         from .mic import open_stream
         self._stop = False
         deadline = None if timeout is None else time.time() + timeout
@@ -227,7 +227,7 @@ class OwwWakeDetector:
                 data, _ = stream.read(CHUNK)
                 if should_pause is not None and should_pause():
                     self._soft, self._hits = [0, 0], 0
-                    self._voiced = self._quiet = 0   # Кеша говорит сама
+                    self._voiced = self._quiet = 0   # Джарвис говорит сам
                     continue
                 if self.step(np.frombuffer(bytes(data), dtype=np.int16)):
                     if on_wake is not None:

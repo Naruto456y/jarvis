@@ -65,7 +65,7 @@ def _protected_roots():
 
 def is_protected_path(path) -> bool:
     """Системная папка (или внутри неё), корень диска или сама папка профиля —
-    такое Кеша не удаляет и не перезаписывает."""
+    такое Джарвис не удаляет и не перезаписывает."""
     p = Path(path).expanduser().resolve()
     if p == Path(p.anchor):
         return True

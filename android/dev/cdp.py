@@ -1,4 +1,4 @@
-"""Отладка интерфейса Кеши на живом телефоне через Chrome DevTools (WebView в APK открыт для отладки).
+"""Отладка интерфейса Джарвиса на живом телефоне через Chrome DevTools (WebView в APK открыт для отладки).
 
 Без переустановки APK: измерить FPS реактора, выполнить JS, снять скриншот страницы.
 
@@ -29,7 +29,7 @@ def adb(*a):
 
 
 def ws_url():
-    # на телефоне несколько WebView (в т.ч. системные MIUI): берём тот, что показывает интерфейс Кеши
+    # на телефоне несколько WebView (в т.ч. системные MIUI): берём тот, что показывает интерфейс Джарвиса
     socks = re.findall(r"@(webview_devtools_remote_\d+)", adb("shell", "cat /proc/net/unix | grep -a devtools | tr -d '\\000'"))
     for sock in dict.fromkeys(socks):
         adb("forward", f"tcp:{PORT}", f"localabstract:{sock}")
@@ -40,7 +40,7 @@ def ws_url():
         for p in pages:
             if p.get("type") == "page" and "android_asset" in p.get("url", ""):
                 return p["webSocketDebuggerUrl"].replace("localhost", "127.0.0.1")
-    sys.exit("страница Кеши не найдена: приложение не запущено или экран выключен")
+    sys.exit("страница Джарвиса не найдена: приложение не запущено или экран выключен")
 
 
 async def call(ws, method, params=None, _id=[0]):

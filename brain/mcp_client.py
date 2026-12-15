@@ -3,7 +3,7 @@
 
 Официальный пакет `mcp<2`, свой поток с asyncio. Подключение ленивое (при первом вызове),
 при обрыве переподключается, на любой вызов таймаут MCP_TIMEOUT. Нет пакета или сервера -
-Кеша работает дальше и говорит, что именно недоступно (исключения с готовым текстом).
+Джарвис работает дальше и говорит, что именно недоступно (исключения с готовым текстом).
 
 Список серверов и разрешённых инструментов - mcp_servers.json (без секретов): чего нет
 в списках "read" и "write", вызвать нельзя. Токен TickTick - в keyring (вход: tools/mcp_login.py).
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import config
 
-KEYRING_SERVICE = "kesha-mcp"
+KEYRING_SERVICE = "jarvis-mcp"
 TITLES = {"ticktick": "TickTick", "mailru": "почта", "telegram": "Телеграм", "whatsapp": "Вотсап"}
 
 
@@ -169,7 +169,7 @@ class McpHub:
                     raise McpAuthRequired(f"{title(name)}: нужно войти, запусти tools/mcp_login.py {name}")
                 from mcp.client.auth import OAuthClientProvider
                 from mcp.shared.auth import OAuthClientMetadata
-                meta = OAuthClientMetadata(client_name="Kesha", redirect_uris=["http://localhost:8917/callback"],
+                meta = OAuthClientMetadata(client_name="Jarvis", redirect_uris=["http://localhost:8917/callback"],
                                            grant_types=["authorization_code"], response_types=["code"],
                                            scope=cfg.get("scope"), token_endpoint_auth_method="none")
                 auth = OAuthClientProvider(cfg["url"], meta, KeyringStorage(name),

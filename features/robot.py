@@ -1,6 +1,6 @@
 """
 Робот Yahboom Raspbot V2: «робот вперёд / назад / влево / вправо / развернись / стоп».
-Кеша шлёт POST /api/move на robot-web.service (robot_web_final.py на Pi) и через
+Джарвис шлёт POST /api/move на robot-web.service (robot_web_final.py на Pi) и через
 ROBOT_MOVE_SEC останавливает моторы. Всё остальное про робота («робот, сфоткай»)
 команда не берёт — уходит Клоду (core._ask_ai).
 """
@@ -89,7 +89,7 @@ def seconds(text: str) -> float:
 )
 def robot_move(text):
     if "голос" in text.lower():
-        return None                       # «голос робота» — смена голоса Кеши
+        return None                       # «голос робота» — смена голоса Джарвиса
     return _drive(text)
 
 
@@ -97,7 +97,7 @@ _FOLLOWUP = re.compile(r"\b(?:" + "|".join(DIRECTION_WORDS) + r")\b")
 
 
 def followup(text):
-    """«Кеша, робот вперёд» … «назад на 2 секунды» — слово «робот» второй раз не нужно.
+    """«Джарвис, робот вперёд» … «назад на 2 секунды» — слово «робот» второй раз не нужно.
     Вызывает core.handle_command до обычных команд, только FOLLOWUP_SEC после команды роботу."""
     t = text.lower()
     if time.time() - _last > FOLLOWUP_SEC or len(t.split()) > 5 or not _FOLLOWUP.search(t):

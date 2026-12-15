@@ -1,8 +1,8 @@
-/* Мост интерфейса Кеши с Android: вместо QWebChannel десктопа.
+/* Мост интерфейса Джарвиса с Android: вместо QWebChannel десктопа.
    script.js ждёт qt.webChannelTransport и QWebChannel(...).objects.bridge — подсовываем то же самое,
-   а вызовы уходят в Kotlin через window.KeshaNative (@JavascriptInterface). */
+   а вызовы уходят в Kotlin через window.JarvisNative (@JavascriptInterface). */
 (function () {
-  const N = window.KeshaNative;
+  const N = window.JarvisNative;
   const call = (fn, ...a) => { try { return N && N[fn] ? N[fn](...a) : undefined; } catch (e) { console.warn(fn, e); } };
 
   const bridge = {

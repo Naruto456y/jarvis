@@ -1,4 +1,4 @@
-/* Дизайн интерфейса Кеши: настройки -> CSS-переменные. Общий для index.html и design.html. */
+/* Дизайн интерфейса Джарвиса: настройки -> CSS-переменные. Общий для index.html и design.html. */
 const DESIGN_DEFAULTS = {
   bg: '#4B3FBF',          // фон окна
   accent: '#00E5FF',      // основной неон

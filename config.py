@@ -1,5 +1,5 @@
 """
-Все настройки проекта Кеша.
+Все настройки проекта Джарвис.
 Все пути, токены, фразы и константы.
 """
 
@@ -22,6 +22,21 @@ DATA_DIR = BASE_DIR / "data"
 UPLOAD_DIR.mkdir(exist_ok=True)
 LOGS_DIR.mkdir(exist_ok=True)
 DATA_DIR.mkdir(exist_ok=True)
+
+# ============================================================
+#  КТО ОН: "jarvis" или "kesha". Выбирается переменной ASSISTANT в main.py
+#  (переменная окружения ASSISTANT перебивает её — так тесты идут в режиме Кеши).
+#  От выбора зависят имя в интерфейсе и ответах, логотип, значок и слово-активатор.
+# ============================================================
+ASSISTANT = os.getenv("ASSISTANT", "jarvis")
+PERSONAS = {
+    "jarvis": {"name": "Джарвис", "title": "JARVIS", "icon": "Jarvis_icoc", "ico": "Jarvis.ico", "wake": "jarvis"},
+    "kesha":  {"name": "Кеша", "title": "KESHA", "icon": "Kesha_icoc", "ico": "Kesha.ico", "wake": "kesha"},
+}
+if ASSISTANT not in PERSONAS:
+    raise SystemExit(f"ASSISTANT должен быть одним из {list(PERSONAS)}, а не {ASSISTANT!r}")
+PERSONA = PERSONAS[ASSISTANT]
+NAME = PERSONA["name"]
 
 # ============================================================
 #  ПУТИ К ИГРАМ (автопоиск: Media/games/ или Media/)
@@ -181,10 +196,10 @@ APP_PATHS = {
     "базовые приложения": r"C:\Users\Yusuf\Desktop\Базавые приожухи.lnk",
     "приложения":         r"C:\Users\Yusuf\Desktop\Базавые приожухи.lnk",
 
-    # ============ КЕША ============
-    "кеша ассистент":     r"C:\Users\Yusuf\Desktop\KeshaAssistant.exe",
-    "ассистент":          r"C:\Users\Yusuf\Desktop\KeshaAssistant.exe",
-    "kesha":              r"C:\Users\Yusuf\Desktop\KeshaAssistant.exe",
+    # ============ ДЖАРВИС ============
+    "джарвис ассистент":  r"C:\Users\Yusuf\Desktop\JarvisAssistant.exe",
+    "ассистент":          r"C:\Users\Yusuf\Desktop\JarvisAssistant.exe",
+    "jarvis":             r"C:\Users\Yusuf\Desktop\JarvisAssistant.exe",
 }
 
 # Встроенные программы Windows (их нет ни на рабочем столе, ни в списке AppOpener)
@@ -202,16 +217,17 @@ BUILTIN_APPS = {
 #  ПУТИ К ВСПОМОГАТЕЛЬНЫМ ФАЙЛАМ
 # ============================================================
 TIMER_PATH = str(MEDIA_DIR / "timer.py")
-ICON_PATH  = str(MEDIA_DIR / "Kesha_icoc.jpeg")
-ICON_PNG   = str(MEDIA_DIR / "Kesha_icoc.png")
-LOGO_PATH  = str(MEDIA_DIR / "Kesha_logo.png")
+ICON_PATH  = str(MEDIA_DIR / f"{PERSONA['icon']}.jpeg")
+ICON_PNG   = str(MEDIA_DIR / f"{PERSONA['icon']}.png")
+LOGO_PATH  = ICON_PNG
+ICO_PATH   = str(MEDIA_DIR / PERSONA["ico"])
 ALARM_SOUND = str(MEDIA_DIR / "basic-alarm-ringtone.mp3")
 
 # ============================================================
 #  WAKE-WORDS
 # ============================================================
-# На какое слово он откликается. Переключить: python tools/wake_switch.py both|jarvis|kesha
-# (пишет data/wake_profile). Сам ассистент при этом остаётся Кешей.
+# На какое слово он откликается: по умолчанию на имя выбранного ассистента (ASSISTANT в main.py).
+# Оба имени сразу: переменная окружения WAKE_PROFILE=both.
 WAKE_PROFILES = {
     "kesha": {
         "name": "Кеша",
@@ -245,10 +261,8 @@ WAKE_PROFILES = {
 _j, _k = WAKE_PROFILES["jarvis"], WAKE_PROFILES["kesha"]
 WAKE_PROFILES["both"] = {**_j, "also": _k, "name": "Джарвис / Кеша", "not_wake": _k["not_wake"],
                          **{key: _j[key] + _k[key] for key in ("words", "aliases", "forms", "near_skip")}}
-_wake_file = DATA_DIR / "wake_profile"
-WAKE_PROFILE = (os.getenv("WAKE_PROFILE") or
-                (_wake_file.read_text(encoding="utf-8").strip() if _wake_file.exists() else "") or "both")
-WAKE = WAKE_PROFILES.get(WAKE_PROFILE, WAKE_PROFILES["both"])
+WAKE_PROFILE = os.getenv("WAKE_PROFILE") or PERSONA["wake"]
+WAKE = WAKE_PROFILES.get(WAKE_PROFILE, WAKE_PROFILES[PERSONA["wake"]])
 WAKE_WORDS = WAKE["words"]
 WAKE_ALIASES = WAKE["aliases"]
 
@@ -312,16 +326,16 @@ ALICE_ALLOWED_IDS    = _id_set("ALICE_ALLOWED_IDS")      # user_id / application
 # Приложение Яндекс Музыки: «включи музыку» открывает его, а не сайт (можно переопределить в .env)
 YANDEX_MUSIC_EXE = os.getenv("YANDEX_MUSIC_EXE", r"C:\Users\Yusuf\AppData\Local\Programs\YandexMusic\Яндекс Музыка.exe")
 MIC_ACTIVE_WINDOW = 10
-# услышала «Кеша» — остальные приложения (музыка, видео) тише до этой доли, пока слушает и
+# услышала «Джарвис» — остальные приложения (музыка, видео) тише до этой доли, пока слушает и
 # отвечает; как у Алисы, чтобы фон не попадал в запись. 0 — не приглушать
 DUCK_LEVEL = 0.2
 MIC_TIMEOUT = 5
-# Видео/музыка на фоне не дают тишины, и фраза писалась до 15 с. После «Кеша» тише твоего
+# Видео/музыка на фоне не дают тишины, и фраза писалась до 15 с. После «Джарвис» тише твоего
 # голоса на столько dB — уже не ты, а фон: конец фразы. Держим уровень столько секунд.
 VOICE_MARGIN_DB = 14.0
 VOICE_KEEP_SEC = 20.0
-WAKE_SILENCE_SEC = 0.9        # пауза конца команды сразу после «Кеша» (в остальных фразах 0.65 с)
-# Сказали только «Кеша»: столько ждём начала команды после «булька», прежде чем считать паузу концом
+WAKE_SILENCE_SEC = 0.9        # пауза конца команды сразу после «Джарвис» (в остальных фразах 0.65 с)
+# Сказали только «Джарвис»: столько ждём начала команды после «булька», прежде чем считать паузу концом
 WAKE_COMMAND_WAIT_SEC = 3.0
 # Тише этого (dBFS) — не речь, а шум комнаты: webrtcvad срабатывал на −70 dB,
 # и GigaAM впустую распознавал тишину. Речь в логах — от −62 dB и громче.
@@ -342,7 +356,7 @@ ALICE_PORT = 5656
 # ============================================================
 DESKTOP_WIDTH  = 1280
 DESKTOP_HEIGHT = 720
-DESKTOP_TITLE  = "JARVIS"
+DESKTOP_TITLE  = PERSONA["title"]
 
 # ============================================================
 #  ПОГОДА
@@ -366,12 +380,12 @@ AI_CACHE_TTL  = 24 * 3600     # сколько живёт ответ GigaChat в
 AI_CACHE_MAX  = 500           # максимум записей в кэше
 AI_COMMANDS_MAX_WORDS = 8     # длиннее — это вопрос, список команд GigaChat не шлём
 AI_MAX_WORDS = 10             # ответ GigaChat голосом — не длиннее стольких слов
-AI_FIX_COMMANDS = True        # без «Кеша» в окне команд: GigaChat исправляет фразу в команду (не отвечает)
+AI_FIX_COMMANDS = True        # без «Джарвис» в окне команд: GigaChat исправляет фразу в команду (не отвечает)
 AI_FIX_MAX_WORDS = 5          # длиннее — фон, не спрашиваем
-AI_ONLY_ON_ASK = False        # True - старый режим: нейросеть только на «спроси …»; сейчас непонятая фраза с «Кеша» идёт в мозг (brain/)
+AI_ONLY_ON_ASK = False        # True - старый режим: нейросеть только на «спроси …»; сейчас непонятая фраза с «Джарвис» идёт в мозг (brain/)
 LIST_TTL = 300                # с: сколько помним показанный список («удали вторую»)
-FOLLOWUP_SEC = 20             # с: вопрос вдогонку после ответа нейросети без слова «Кеша»
-QUESTION_WINDOW_SEC = 15      # с: окно команд после вопроса Кеши (ответ без «Кеша»)
+FOLLOWUP_SEC = 20             # с: вопрос вдогонку после ответа нейросети без слова «Джарвис»
+QUESTION_WINDOW_SEC = 15      # с: окно команд после вопроса Джарвиса (ответ без «Джарвис»)
 
 # ---------- мозг: локальная нейросеть (brain/) ----------
 BRAIN_ENABLED = True
@@ -387,14 +401,14 @@ VOICE_ANSWER_WORDS = 35       # ответ нейросети голосом
 VOICE_DETAIL_WORDS = 90       # «подробнее»
 MCP_TIMEOUT = 20
 MCP_SERVERS_FILE = BASE_DIR / "mcp_servers.json"
-CLAUDE_SESSION_SEC = 15 * 60  # сколько Кеша помнит сессию Клода («скажи Клоду ещё …»)
+CLAUDE_SESSION_SEC = 15 * 60  # сколько Джарвис помнит сессию Клода («скажи Клоду ещё …»)
 
-UNKNOWN_LOG_FILE = LOGS_DIR / "kesha.log"
+UNKNOWN_LOG_FILE = LOGS_DIR / "jarvis.log"
 
 # ============================================================
 #  УДОБСТВО (волна 3)
 # ============================================================
-HOTKEY = "ctrl+space"          # слушать без слова «Кеша»; "" — отключить
+HOTKEY = "ctrl+space"          # слушать без слова «Джарвис»; "" — отключить
 
 # Obsidian: папка хранилища (features/obsidian.py). По умолчанию Python/notes.
 OBSIDIAN_VAULT = os.getenv("OBSIDIAN_VAULT", "") or str(BASE_DIR.parent.parent / "notes")
@@ -407,7 +421,7 @@ SILERO_VAD_THRESHOLD = 0.5     # вероятность речи; выше — �
 # Распознавание речи: только офлайн, GigaAM v3.
 STT_ENGINE = "local"
 
-# Защита. Чёрный список: что Кеша не открывает никогда (по любому каналу).
+# Защита. Чёрный список: что Джарвис не открывает никогда (по любому каналу).
 SECURITY_BLOCKED_APPS = [
     "cmd", "cmd.exe", "командная строка", "командную строку", "командной строки",
     "powershell", "пауэршелл", "повершелл", "терминал", "terminal", "консоль",
@@ -418,7 +432,7 @@ SECURITY_BLOCKED_APPS = [
 SECURITY_ALLOWED_APPS = []
 # «Выполнить» и меню администратора дают запустить что угодно.
 SECURITY_BLOCKED_KEYS = ["win+r", "win+x", "ctrl+alt+delete", "ctrl+alt+del"]
-# Регулярки текста, который Кеша не напечатает (команды удаления/форматирования).
+# Регулярки текста, который Джарвис не напечатает (команды удаления/форматирования).
 SECURITY_BLOCKED_TEXT = [
     r"\brmdir\b", r"\brd\s+/s\b", r"\bdel\s+(/[a-z]\s+)*[a-z]:\\", r"\bformat\s+[a-z]:?(?!\w)",
     r"\breg\s+delete\b", r"\brm\s+-rf?\b", r"\bremove-item\b", r"\bdiskpart\b",
@@ -426,7 +440,7 @@ SECURITY_BLOCKED_TEXT = [
     r"system32", r"\bshutdown\s+/",
 ]
 
-SHOUT_DB = -14.0               # громче этого (dBFS) — Кеша считает, что на неё кричат
+SHOUT_DB = -14.0               # громче этого (dBFS) — Джарвис считает, что на него кричат
 SHOUT_MARGIN_DB = 9.0          # ...и на столько громче обычной речи пользователя
 
 # ============================================================

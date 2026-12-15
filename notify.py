@@ -1,5 +1,5 @@
 """
-Уведомления Windows (волна 3): всплывающее окно, когда Кеша выполнила
+Уведомления Windows (волна 3): всплывающее окно, когда Джарвис выполнила
 фоновую задачу (напоминание, будильник, таймер, сообщение).
 Не блокирует вызывающий поток. Без plyer — просто печать в консоль.
 """
@@ -8,7 +8,7 @@ import threading
 
 from config import MEDIA_DIR
 
-APP_NAME = "Кеша"
+from config import NAME as APP_NAME
 ICON = MEDIA_DIR / "Jarvis.ico"
 
 _listeners = []   # cb(title, message) — например, всплывашка в десктоп-UI

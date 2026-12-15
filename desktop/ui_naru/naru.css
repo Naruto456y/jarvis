@@ -1,4 +1,4 @@
-/* Стиль Naru поверх интерфейса Кеши: тёмно-синий кибер, острые углы, смещённая рамка, glow.
+/* Стиль Naru поверх интерфейса Джарвиса: тёмно-синий кибер, острые углы, смещённая рамка, glow.
    Подключается последним, поэтому перекрывает style.css / reactor.css без их правки. */
 /* Unbounded нужен только заголовкам студии (она открывается в браузере) */
 @import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&display=swap');
@@ -93,7 +93,7 @@ nav button.on { background:var(--n-acc) !important; border-color:var(--n-acc) !i
 .btn { background:var(--n-bg) !important; border-color:var(--n-line) !important; }
 .btn:hover { border-color:var(--n-acc) !important; }
 .toast { background:var(--n-acc) !important; color:#fff !important; box-shadow:5px 5px 0 var(--n-vio); font-family:var(--n-mono); }
-.stage.bg-kesha { background:var(--n-bg) !important; }
+.stage.bg-jarvis { background:var(--n-bg) !important; }
 input[type=range] { accent-color:var(--n-acc) !important; }
 
 /* ---------- живая сетка (naru.js) ---------- */

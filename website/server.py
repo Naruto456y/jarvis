@@ -1,11 +1,11 @@
-"""FastAPI веб-сервер Кеши."""
+"""FastAPI веб-сервер Джарвиса."""
 import asyncio
 import re
 import secrets
 from pathlib import Path
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
@@ -17,7 +17,7 @@ from .streaming import generate_frames
 from .websocket import ws_manager
 
 FE = BASE_DIR / "website" / "frontend"
-app = FastAPI(title="Kesha Web")
+app = FastAPI(title="Jarvis Web")
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 if FE.exists():
@@ -52,6 +52,14 @@ def _on_core(source, text, response):
 
 
 subscribe(_on_core)
+
+
+@app.get("/persona.js")
+async def persona_js():
+    """Имя ассистента для страниц сайта: тот же скрипт, что в окне на ПК."""
+    from config import ASSISTANT
+    js = (BASE_DIR / "desktop" / "ui_naru" / "persona.js").read_text(encoding="utf-8")
+    return Response(f"window.PERSONA={ASSISTANT!r};\n" + js, media_type="application/javascript")
 
 
 @app.get("/", response_class=HTMLResponse)

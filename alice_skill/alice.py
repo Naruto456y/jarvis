@@ -10,7 +10,7 @@ app = Flask(__name__)
 
 @app.route("/", methods=["GET"])
 def health():
-    return "Kesha OK"
+    return "Jarvis OK"
 
 
 def _session_ids(data):

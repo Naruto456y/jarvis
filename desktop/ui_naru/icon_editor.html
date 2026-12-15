@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Значок Кеши</title>
+<title>Значок Джарвиса</title>
+<script src="persona.js"></script>
 <style>
   * { box-sizing:border-box; margin:0; padding:0; }
   body { background:#0b0e1a; color:#e6ecff; font-family:'Segoe UI',Roboto,sans-serif; min-height:100vh;
@@ -127,8 +128,8 @@ function save() {
   clearTimeout(timer);
   timer = setTimeout(() => fetch('/api/set', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({key: 'icon', value: icon})})
-    .then(r => { if (!r.ok) throw 0; $('note').textContent = 'Сохранено — значок Кеши уже такой'; })
-    .catch(() => { $('note').textContent = 'Не сохранилось: перезапусти Кешу или открой студию из него'; }), 400);
+    .then(r => { if (!r.ok) throw 0; $('note').textContent = 'Сохранено — значок Джарвиса уже такой'; })
+    .catch(() => { $('note').textContent = 'Не сохранилось: перезапусти Джарвиса или открой студию из него'; }), 400);
 }
 
 REACTOR_STATES.filter(s => s !== 'WAKE').forEach(s => {

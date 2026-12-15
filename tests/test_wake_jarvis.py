@@ -35,7 +35,7 @@ def test_jarvis_ignores(jarvis, text):
 
 
 def test_jarvis_soft_check(jarvis):
-    assert jarvis.near_kesha("джаривс") and not jarvis.near_kesha("сервис")
+    assert jarvis.near_wake("джаривс") and not jarvis.near_wake("сервис")
 
 
 def test_jarvis_trusts_confident_detector(jarvis):
@@ -75,4 +75,4 @@ def test_both_names_wake(both, text):
 def test_both_ignores_other_words(both):
     for text in ("сервис на завтра", "наша каша остыла", "открой браузер"):
         assert not both.has_wake(text), text
-    assert both.near_kesha("меша") and both.near_kesha("джаривс") and not both.near_kesha("сервис")
+    assert both.near_wake("меша") and both.near_wake("джаривс") and not both.near_wake("сервис")

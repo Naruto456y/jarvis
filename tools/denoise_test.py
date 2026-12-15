@@ -46,7 +46,7 @@ def main():
     if extra.exists():
         clips.append(read(extra))
     if not clips:
-        sys.exit("Записей нет: поговори с Кешей, база голоса наполнится сама.")
+        sys.exit("Записей нет: поговори с Джарвисом, база голоса наполнится сама.")
     rec = GigaAMRecognizer()
     rng = np.random.default_rng(0)
     refs = [rec.recognize(c.astype(np.int16).tobytes()) for c in clips]

@@ -1,10 +1,10 @@
-package ru.kesha.app
+package ru.jarvis.app
 
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Связь с ядром Кеши, которое работает в Termux (phone/server.py, localhost:8765). */
+/** Связь с ядром Джарвиса, которое работает в Termux (phone/server.py, localhost:8765). */
 object Core {
     private const val BASE = "http://127.0.0.1:8765"
 
@@ -33,7 +33,7 @@ object Core {
 
     class Wake(val woke: Boolean, val rest: String)
 
-    /** Есть ли в фразе слово «Кеша» и что после него. null — ядро недоступно. */
+    /** Есть ли в фразе слово «Джарвис» и что после него. null — ядро недоступно. */
     fun wake(text: String): Wake? {
         val resp = request("/api/wake", JSONObject().put("text", text), 5000) ?: return null
         return try {

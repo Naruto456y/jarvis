@@ -1,9 +1,9 @@
 """
-Клиент Ollama (/api/chat) для мозга Кеши.
+Клиент Ollama (/api/chat) для мозга Джарвиса.
 
     available()          - Ollama живёт и модель скачана (результат кэшируется)
     chat(messages, ...)  - один запрос, ответ - message модели (content, tool_calls)
-    warmup_async()       - тихо загрузить модель в видеопамять (на слово «Кеша»)
+    warmup_async()       - тихо загрузить модель в видеопамять (на слово «Джарвис»)
     unload()             - выгрузить модель из памяти
     mode()               - auto | giga | local («используй гигачат», «используй локальную нейронку»)
 """
@@ -93,7 +93,7 @@ def chat(messages: list, tools: list = None, think: bool = False, timeout: float
 
 
 def warmup_async():
-    """Фоном загрузить модель (на слово «Кеша»): первый запрос без прогрева ~9 с."""
+    """Фоном загрузить модель (на слово «Джарвис»): первый запрос без прогрева ~9 с."""
     if time.time() < _state["warm_until"] or mode() == "giga" or not config.BRAIN_ENABLED:
         return
 

@@ -11,7 +11,7 @@ from gtts import gTTS
 
 mod = load("gigaam_recognizer")
 
-mp3 = Path(tempfile.gettempdir()) / "kesha_w1_test.mp3"
+mp3 = Path(tempfile.gettempdir()) / "jarvis_w1_test.mp3"
 gTTS("включи свет", lang="ru").save(str(mp3))
 data, sr = sf.read(str(mp3), dtype="float32")
 if data.ndim > 1:

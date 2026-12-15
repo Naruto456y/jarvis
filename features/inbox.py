@@ -18,7 +18,7 @@ _WA = ("whatsapp_unread", "Вотсап")
 
 
 def _digest(parts):
-    if not current_woke():                 # без «Кеша» личное вслух не читаем
+    if not current_woke():                 # без «Джарвис» личное вслух не читаем
         return None
     from brain import agent
     import session

@@ -43,15 +43,15 @@ class VADRecorder:
         self.min_rms = 32768.0 * 10 ** ((self.min_db - 2) / 20)   # кадр чуть тише порога ещё речь
         self.last_info = {}
         self.speech_active = False   # идёт запись фразы (речь началась, тишины ещё нет)
-        self._voice_db = None        # громкость голоса из последнего «Кеша»
+        self._voice_db = None        # громкость голоса из последнего «Джарвис»
         self._voice_at = 0.0
-        self.wait_command = False    # в start_audio только «Кеша», команды ещё не было
+        self.wait_command = False    # в start_audio только «Джарвис», команды ещё не было
 
     def _voice_floor(self, start_audio):
-        """Порог речи по голосу пользователя (dBFS) или None, если «Кеша» давно не звали."""
+        """Порог речи по голосу пользователя (dBFS) или None, если «Джарвис» давно не звали."""
         now = time.time()
         if start_audio:
-            # 95-й перцентиль: в начале записи и фон до «Кеша», громкий кусок — это голос
+            # 95-й перцентиль: в начале записи и фон до «Джарвис», громкий кусок — это голос
             self._voice_db, self._voice_at = speech_db(start_audio, pct=95), now
         if self._voice_db is None or now - self._voice_at > VOICE_KEEP_SEC:
             return None
@@ -79,7 +79,7 @@ class VADRecorder:
         Возвращает PCM int16 16 kHz mono; b"" если речи не было.
         Причина остановки — в self.last_info['stopped_by']: silence | max | no_speech | quiet.
         Слишком тихую запись (шорох) выбрасываем и ждём дальше, пока не выйдет max_wait.
-        start_audio — уже записанное начало фразы («Кеша…» из детектора): пишем дальше без паузы."""
+        start_audio — уже записанное начало фразы («Джарвис…» из детектора): пишем дальше без паузы."""
         deadline = None if max_wait is None else time.time() + max_wait
         while True:
             left = None if deadline is None else deadline - time.time()
@@ -98,7 +98,7 @@ class VADRecorder:
         finally:
             self.min_rms = base_rms
         if audio and floor_db is not None:
-            self._voice_at = time.time()      # пользователь ещё говорит с Кешей — порог держим
+            self._voice_at = time.time()      # пользователь ещё говорит с Джарвисом — порог держим
         self.last_info["voice_floor_db"] = floor_db
         return audio
 
@@ -112,11 +112,11 @@ class VADRecorder:
         triggered = False
         stopped_by = "no_speech"
         silence_frames = self.silence_frames
-        waiting = heard = run = 0    # ждём начала команды после голого «Кеша», кадры
+        waiting = heard = run = 0    # ждём начала команды после голого «Джарвис», кадры
         if self.silero is not None:
             self.silero.reset()
         if start_audio:
-            # сразу после «Кеша» люди медлят перед командой — пауза длиннее, фразу не режем
+            # сразу после «Джарвис» люди медлят перед командой — пауза длиннее, фразу не режем
             silence_frames = max(silence_frames, int(round(WAKE_SILENCE_SEC * 1000 / FRAME_MS)))
             n = len(start_audio) // (2 * FRAME_SAMPLES) * 2 * FRAME_SAMPLES
             frames = [start_audio[i:i + 2 * FRAME_SAMPLES] for i in range(0, n, 2 * FRAME_SAMPLES)]
@@ -128,7 +128,7 @@ class VADRecorder:
                 silence_run += 1
             silence_run = min(silence_run, silence_frames - 1)
             if self.wait_command:
-                # тишина, накопленная пока GigaAM проверял «Кеша», — не конец фразы
+                # тишина, накопленная пока GigaAM проверял «Джарвис», — не конец фразы
                 waiting = int(WAKE_COMMAND_WAIT_SEC * 1000 / FRAME_MS)
 
         # start_audio пришёл из детектора — читаем ровно с места, где он остановился
@@ -137,8 +137,8 @@ class VADRecorder:
                 data, _overflow = stream.read(FRAME_SAMPLES)
                 frame = bytes(data)
 
-                # после «Кеша» микрофон блокирует только наш «бульк»: его не слушаем, но и
-                # уже записанное «Кеша, громче» не выбрасываем — раньше команда тут и пропадала
+                # после «Джарвис» микрофон блокирует только наш «бульк»: его не слушаем, но и
+                # уже записанное «Джарвис, громче» не выбрасываем — раньше команда тут и пропадала
                 if should_pause is not None and should_pause():
                     if start_audio:
                         continue

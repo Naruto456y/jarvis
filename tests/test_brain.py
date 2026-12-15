@@ -337,7 +337,7 @@ def test_rule4_private_reply_is_not_translated_by_gigachat(fake_llm, secret_mail
 def test_rule5_log_has_tool_names_and_time_but_no_content(fake_llm, secret_mail, tmp_path, capsys):
     fake_llm.call("mail_unread").say("Письмо от босса, тема СЕКРЕТНОЕ-ПИСЬМО.")
     handle_command(NONSENSE, "voice")
-    log = (tmp_path / "kesha.log").read_text(encoding="utf-8")
+    log = (tmp_path / "jarvis.log").read_text(encoding="utf-8")
     assert "BRAIN" in log and "mail_unread" in log and " с" in log
     assert "СЕКРЕТНОЕ" not in log and "boss@corp.ru" not in log
     out = capsys.readouterr()

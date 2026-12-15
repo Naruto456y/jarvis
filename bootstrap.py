@@ -19,9 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
-STAMP = VENV / ".kesha-installed"     # хеш установленных requirements: поменялись — доставим
+STAMP = VENV / ".jarvis-installed"     # хеш установленных requirements: поменялись — доставим
 
-# модуль для импорта, без которого Кеша не стартует (по одному с каждого «слоя»)
+# модуль для импорта, без которого Джарвис не стартует (по одному с каждого «слоя»)
 REQUIRED = ["psutil", "dotenv", "requests", "keyboard", "mouse", "telegram", "fastapi", "uvicorn",
             "flask", "pygame", "gtts", "speech_recognition", "help_manager", "PyQt6", "sounddevice",
             "numpy", "rapidfuzz", "pywinauto"]
@@ -85,7 +85,7 @@ def _venv_python():
 def ensure(argv=None):
     """Вызвать в самом начале main.py. Может перезапустить main.py из .venv и выйти."""
     argv = list(sys.argv[1:] if argv is None else argv)
-    if os.environ.get("KESHA_NO_BOOTSTRAP"):
+    if os.environ.get("JARVIS_NO_BOOTSTRAP"):
         return
     full = "--full" in argv
     if full:
@@ -118,5 +118,5 @@ def ensure(argv=None):
         if not _pip_install(pip_py, full):
             _give_up(missing)
         STAMP.write_text(want, encoding="utf-8")
-    print("[setup] Запускаю Кешу из .venv", flush=True)
+    print("[setup] Запускаю Джарвиса из .venv", flush=True)
     sys.exit(subprocess.call([str(run_py), str(ROOT / "main.py")] + argv))

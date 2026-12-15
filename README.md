@@ -1,8 +1,8 @@
-<img width="500" height="500" alt="Kesha_icoc" src="Media/Kesha_icoc.png" />
+<img width="500" height="500" alt="Jarvis_icoc" src="Media/Jarvis_icoc.png" />
 
-# 🤖 Голосовой помощник Кеша
+# 🤖 Голосовой помощник Джарвис
 
-**Кеша** — многоканальный голосовой ассистент для Windows на Python. Одно общее ядро команд обслуживает сразу пять интерфейсов: **голос**, **десктопное окно**, **Telegram-бот**, **веб-сайт** и **навык Яндекс Алисы**. Если команда не распознана, вопрос уходит в **GigaChat**.
+**Джарвис** — многоканальный голосовой ассистент для Windows на Python. Одно общее ядро команд обслуживает сразу пять интерфейсов: **голос**, **десктопное окно**, **Telegram-бот**, **веб-сайт** и **навык Яндекс Алисы**. Если команда не распознана, вопрос уходит в **GigaChat**.
 
 ---
 
@@ -24,7 +24,7 @@
 - [state_manager.py](state_manager.py) — состояние ассистента (слушает / думает / говорит) для UI.
 - [voice/](voice/) — цикл `wake word → VAD → GigaAM → команда → TTS`.
 - [desktop/](desktop/), [website/](website/), [telegram_bot/](telegram_bot/), [alice_skill/](alice_skill/) — интерфейсы.
-- [kesha_compil/](kesha_compil/) — лаунчер и сборка в `Kesha.exe` (PyInstaller).
+- [jarvis_compil/](jarvis_compil/) — лаунчер и сборка в `Jarvis.exe` (PyInstaller).
 - [tests/](tests/) — тесты команд, ядра, голоса, GigaAM, VAD, Porcupine.
 
 ---
@@ -58,18 +58,18 @@
 
 ```bash
 git clone https://github.com/Naruto456y/kesha.git
-cd kesha
+cd jarvis
 python main.py
 ```
 
-При первом запуске [bootstrap.py](bootstrap.py) видит, что пакетов нет, создаёт `.venv` в папке проекта, ставит туда [requirements.txt](requirements.txt) (без нейросетей, несколько минут) и перезапускает Кешу уже из `.venv`. Дальше `python main.py` запускается сразу. Если пакеты и так стоят, ничего не ставится.
+При первом запуске [bootstrap.py](bootstrap.py) видит, что пакетов нет, создаёт `.venv` в папке проекта, ставит туда [requirements.txt](requirements.txt) (без нейросетей, несколько минут) и перезапускает Джарвиса уже из `.venv`. Дальше `python main.py` запускается сразу. Если пакеты и так стоят, ничего не ставится.
 
 ```bash
 python main.py --full       # плюс нейросети: GigaAM, wake word, Silero, OCR (несколько ГБ, torch)
 ```
 
 Без `--full` голос распознаётся через Google, а озвучка идёт через gTTS. Что ставит `--full`: [requirements-full.txt](requirements-full.txt). Модель GigaAM скачивается с huggingface.co в `models/gigaam/`. Если сеть его режет (школа), задай перед запуском зеркало: `$env:HF_ENDPOINT="https://hf-mirror.com"`. Плееру Music нужен ещё [VLC 64-bit](https://www.videolan.org/).
-Для сборки `Kesha.exe`: `pip install -r requirements-dev.txt`.
+Для сборки `Jarvis.exe`: `pip install -r requirements-dev.txt`.
 
 ### Секреты
 
@@ -91,7 +91,7 @@ python main.py --full       # плюс нейросети: GigaAM, wake word, Si
 
 ### Безопасность
 
-Кеша умеет выключать ПК, нажимать клавиши и снимать экран, поэтому доступ закрыт по умолчанию:
+Джарвис умеет выключать ПК, нажимать клавиши и снимать экран, поэтому доступ закрыт по умолчанию:
 - **Telegram и Алиса** — только пользователи из белых списков выше.
 - **Веб** — пароль в заголовке, затем кука сессии для картинок и трансляции (пароль в URL больше не передаётся); скриншоты и загрузки отдаются только после входа; `/ws` тоже закрыт.
 - Загрузка файлов: только безопасное имя, лимит 50 МБ.
@@ -118,13 +118,15 @@ python main.py --alice      # только навык Алисы
 
 Флаги можно комбинировать. Без флагов (или с `--all`) стартуют все интерфейсы. Для Алисы нужен публичный адрес (например, ngrok — см. [alice_skill/ngrok.txt](alice_skill/ngrok.txt)).
 
-Готовая сборка: [kesha_compil/Kesha.exe](kesha_compil/Kesha.exe) (спека — `Kesha.spec`).
+Готовая сборка: [jarvis_compil/Jarvis.exe](jarvis_compil/Jarvis.exe) (спека — `Jarvis.spec`).
 
 ---
 
 ## 🎮 Использование
 
-Скажите слово-активатор из `WAKE_WORDS` (*«Кеша»*, *«Гоша»*, *«Чебурек»*…) и команду, например *«Кеша, открой браузер»*. Ответ придёт голосом и в интерфейсе. Списки фраз — в декораторах [commands.py](commands.py); у каждой команды несколько синонимов.
+**Кто он: Джарвис или Кеша.** В начале [main.py](main.py) переменная `ASSISTANT = "jarvis"` (или `"kesha"`) выбирает имя в окне, ответах, уведомлениях и на сайте, логотип, значок и слово-активатор (профили в `WAKE_PROFILES` в [config.py](config.py)). Оба имени сразу: переменная окружения `WAKE_PROFILE=both`.
+
+Скажите слово-активатор из `WAKE_WORDS` (*«Джарвис»*, *«Гоша»*, *«Чебурек»*…) и команду, например *«Джарвис, открой браузер»*. Ответ придёт голосом и в интерфейсе. Списки фраз — в декораторах [commands.py](commands.py); у каждой команды несколько синонимов.
 
 | Категория | Примеры |
 |---|---|
@@ -161,9 +163,9 @@ def hello(text):
 |---|---|---|
 | Синонимы, опечатки, перефразы | «вруби лампу», «включи лапму», «сделай посветлее» (через GigaChat) | [nlu.py](nlu.py), [core.py](core.py) |
 | Контекст | «погода в Москве» → «а в Питере?» | [session.py](session.py) |
-| Кэш GigaChat и лог непонятных фраз | — / `logs/kesha.log` | [ai_cache.py](ai_cache.py), [klog.py](klog.py) |
+| Кэш GigaChat и лог непонятных фраз | — / `logs/jarvis.log` | [ai_cache.py](ai_cache.py), [klog.py](klog.py) |
 | Тихий режим | «тихий режим» / «говори вслух» | [features/modes.py](features/modes.py) |
-| Своё слово «Кеша» на твой голос (бесплатно, без ключей) | `python tools/train_wake.py all` — запись ~6 мин (слово ×40, 14 похожих слов, речь, фон) и обучение ~7 мин | [voice/local_wake.py](voice/local_wake.py), [tools/train_wake.py](tools/train_wake.py) |
+| Своё слово «Джарвис» на твой голос (бесплатно, без ключей) | `python tools/train_wake.py all` — запись ~6 мин (слово ×40, 14 похожих слов, речь, фон) и обучение ~7 мин | [voice/local_wake.py](voice/local_wake.py), [tools/train_wake.py](tools/train_wake.py) |
 | Слушать без слова | **Ctrl+Space**, кнопка «СЛУШАТЬ», клик по значку | [voice/listener.py](voice/listener.py) |
 | Защита | чёрный/белый список, запрет `win+r`, `rmdir`, `format` | [security.py](security.py), `SECURITY_*` в config |
 | Звуки, плавающий значок, уведомления | «выключи звуки», «скрой значок» | [voice/sfx.py](voice/sfx.py), [desktop/floating.py](desktop/floating.py), [notify.py](notify.py) |
@@ -196,7 +198,7 @@ def hello(text):
 
 Тише `MIN_SPEECH_DB` (−64 dB по умолчанию, можно поменять в `.env`) микрофон считает тишиной и не гоняет её через GigaAM.
 
-Опасные команды (выключение, закрытие окон, макросы клавиш, отправка сообщений) срабатывают **только на точную фразу** — ни синонимы, ни нечёткий поиск, ни GigaChat их не запускают. В голосовом режиме после первой команды фразы без «Кеша» обрабатываются только локально: фоновая речь из видео не уходит в GigaChat.
+Опасные команды (выключение, закрытие окон, макросы клавиш, отправка сообщений) срабатывают **только на точную фразу** — ни синонимы, ни нечёткий поиск, ни GigaChat их не запускают. В голосовом режиме после первой команды фразы без «Джарвис» обрабатываются только локально: фоновая речь из видео не уходит в GigaChat.
 
 Данные — в `data/` (настройки, напоминания, заметки, календарь, статистика, кэш), в git не попадают.
 
@@ -217,7 +219,7 @@ python -m pytest tests
 ## 🗂️ Структура
 
 ```text
-kesha/
+jarvis/
 ├── main.py            # точка входа и CLI-флаги
 ├── core.py            # реестр команд, handle_command, AI-fallback
 ├── commands.py        # все команды
@@ -229,7 +231,7 @@ kesha/
 ├── telegram_bot/
 ├── alice_skill/
 ├── Media/             # игры, иконки, звук будильника
-├── kesha_compil/      # лаунчер и сборка exe
+├── jarvis_compil/      # лаунчер и сборка exe
 ├── tests/
 └── backups/           # старые копии (можно не коммитить)
 ```
@@ -238,7 +240,7 @@ kesha/
 
 ## 🔮 Планы
 
-- Свой wake-word «Кеша» вместо `computer` в Porcupine — код готов: нужен `PICOVOICE_ACCESS_KEY` и обученный `.ppn` + `porcupine_params_ru.pv` в `models/porcupine/`
+- Свой wake-word «Джарвис» вместо `computer` в Porcupine — код готов: нужен `PICOVOICE_ACCESS_KEY` и обученный `.ppn` + `porcupine_params_ru.pv` в `models/porcupine/`
 - Макросы (запись и воспроизведение)
 - Больше устройств умного дома, не только свет
 

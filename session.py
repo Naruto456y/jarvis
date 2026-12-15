@@ -9,7 +9,7 @@ import threading
 import time
 from collections import deque
 
-from config import SESSION_STEPS, SESSION_TTL, LIST_TTL, FOLLOWUP_SEC
+from config import NAME, SESSION_STEPS, SESSION_TTL, LIST_TTL, FOLLOWUP_SEC
 
 # «а в питере», «и во владивостоке», «а про собак», «а 30» — только такие формы,
 # чтобы не перехватывать обычные вопросы вроде «а ты кто?».
@@ -73,7 +73,7 @@ class Session:
             self._brain_until = 0.0
 
     def history(self, limit: int = 6, cloud: bool = False) -> list:
-        """Последние реплики как [(пользователь, Кеша)]. cloud=True - без личного."""
+        """Последние реплики как [(пользователь, Джарвис)]. cloud=True - без личного."""
         return [(e["text"], e["response"]) for e in self.recent()
                 if not (cloud and e.get("private"))][-limit:]
 
@@ -98,7 +98,7 @@ class Session:
         lines = []
         for text, response in self.history(cloud=True):
             lines.append(f"Пользователь: {text}")
-            lines.append(f"Кеша: {response}")
+            lines.append(f"{NAME}: {response}")
         return "\n".join(lines)
 
     def clear(self):

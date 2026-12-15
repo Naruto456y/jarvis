@@ -1,7 +1,7 @@
 """Проверка синтеза речи Silero TTS (v5_6_ru, работает на CPU).
 
 python tts_test.py                          # фраза по умолчанию, голос xenia
-python tts_test.py "Привет, я Кеша" baya    # свой текст и голос
+python tts_test.py "Привет, я Джарвис" baya    # свой текст и голос
 Голоса: aidar, baya, kseniya, xenia, eugene
 """
 import sys
@@ -17,7 +17,7 @@ MODEL_URL = f"https://models.silero.ai/models/tts/ru/{MODEL_ID}.pt"
 MODEL_PATH = Path(__file__).with_name(f"silero_{MODEL_ID}.pt")
 SAMPLE_RATE = 48000
 SPEAKERS = ["aidar", "baya", "kseniya", "xenia", "eugene"]
-DEFAULT_TEXT = "Привет! Меня зовут Кеша. Я твой голосовой ассистент."
+DEFAULT_TEXT = "Привет! Меня зовут Джарвис. Я твой голосовой ассистент."
 OUT_FILE = "tts_out.wav"
 
 

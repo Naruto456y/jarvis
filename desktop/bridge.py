@@ -68,7 +68,7 @@ class Bridge(QObject):
 
     @pyqtSlot()
     def listen_now(self):
-        """Кнопка «СЛУШАТЬ»: микрофон без слова «Кеша»."""
+        """Кнопка «СЛУШАТЬ»: микрофон без слова «Джарвис»."""
         try:
             from voice import arm
             arm()

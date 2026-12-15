@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "ru.kesha.app"
+    namespace = "ru.jarvis.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "ru.kesha.app"
+        applicationId = "ru.jarvis.app"
         minSdk = 23
         targetSdk = 34
         versionCode = 4
@@ -30,7 +30,7 @@ android {
 }
 
 dependencies {
-    // GigaAM v3 (те же ONNX-файлы, что и у Кеши на ПК через onnx-asr)
+    // GigaAM v3 (те же ONNX-файлы, что и у Джарвиса на ПК через onnx-asr)
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.17.3")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 }

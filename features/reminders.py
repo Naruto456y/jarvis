@@ -1,7 +1,7 @@
 """
 Напоминания, будильник и таймер (волна 4).
 
-    «Кеша, напомни через 20 минут выключить плиту»
+    «Джарвис, напомни через 20 минут выключить плиту»
     «разбуди меня в 7», «поставь будильник на 6:30»
     «таймер на 5 минут», «какие напоминания», «отмени будильник», «стоп»
 
@@ -138,7 +138,7 @@ def fire(item, now: "datetime | None" = None):
                 sfx.alarm_start(max_sec=30)
         except Exception as e:
             print(f"[reminders] звонок: {e}")
-    core.announce(msg, title=KIND_TITLES.get(item["kind"], "Кеша"),
+    core.announce(msg, title=KIND_TITLES.get(item["kind"], "Джарвис"),
                   speak=item["kind"] == "reminder")
     if item.get("source") == "telegram":
         try:

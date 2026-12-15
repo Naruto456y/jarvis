@@ -11,7 +11,7 @@ from core import CommandRegistry, handle_command
 
 
 def _log(tmp_path):
-    return (tmp_path / "kesha.log").read_text(encoding="utf-8")
+    return (tmp_path / "jarvis.log").read_text(encoding="utf-8")
 
 
 # ---------- nlu ----------

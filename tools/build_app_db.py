@@ -4,7 +4,7 @@
 
     python tools/build_app_db.py
 
-Кеша читает data/apps.json при «открой ...» (app_index.find); если файла нет — собирает сам.
+Джарвис читает data/apps.json при «открой ...» (app_index.find); если файла нет — собирает сам.
 """
 import json
 import subprocess

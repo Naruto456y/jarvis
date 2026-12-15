@@ -5,7 +5,7 @@
     python tools/train_jarvis.py check    # то же, но каждую пятую твою запись оставить для проверки
 
 Позитивы: синтетика (Silero, edge-tts) + твои записи, если есть. Негативы: твоя речь и фон
-из записей «Кеши», база голоса и само слово «Кеша».
+из записей «Джарвиса», база голоса и само слово «Джарвис».
 """
 import asyncio
 import io
@@ -23,7 +23,7 @@ from voice.oww_wake import CLIP, feature_extractor, embed_clips, build_head, str
 
 WORD = "Джарвис"
 OUT = DATA_DIR / WAKE_PROFILES["jarvis"]["data_dir"]
-KESHA = DATA_DIR / "wake"
+JARVIS = DATA_DIR / "wake"
 SPEAKERS = ("aidar", "baya", "kseniya", "xenia", "eugene")
 HELD_OUT = "eugene"          # этот голос в обучение не идёт: на нём проверяем
 HARD = ["сервис", "джаз", "жарко", "дарвин", "чарльз", "марвел", "барбарис", "джанго", "даже", "сейчас",
@@ -105,8 +105,8 @@ def train(epochs=30, holdout=False):
         mine = [c for i, c in enumerate(mine) if i % 5]
     pos += mine * 4
     neg_words = [say(w, s) for w in HARD for s in ("aidar", "baya", "xenia")]
-    neg_words += [trim_word(c) for c in load_wavs(KESHA / "pos") if np.abs(c).max() >= 0.006]
-    neg = [c for c in load_wavs(KESHA / "neg") if len(c) > CLIP]
+    neg_words += [trim_word(c) for c in load_wavs(JARVIS / "pos") if np.abs(c).max() >= 0.006]
+    neg = [c for c in load_wavs(JARVIS / "neg") if len(c) > CLIP]
     noise = np.concatenate(neg) if neg else rng.normal(0, 0.003, RATE * 40).astype(np.float32)
     split = int(len(noise) * 0.75)
     print(f"слово: {len(pos)} вариантов (твоих записей {len(mine)}), не слово: {len(neg_words)}, фон {len(noise) / RATE:.0f} с")

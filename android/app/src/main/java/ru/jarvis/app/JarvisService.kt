@@ -1,4 +1,4 @@
-package ru.kesha.app
+package ru.jarvis.app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -39,7 +39,7 @@ object UiBus {
 }
 
 object Prefs {
-    private fun sp(c: Context) = c.getSharedPreferences("kesha", Context.MODE_PRIVATE)
+    private fun sp(c: Context) = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
     fun get(c: Context, key: String) = sp(c).getBoolean(key, false)
     fun set(c: Context, key: String, v: Boolean) = sp(c).edit().putBoolean(key, v).apply()
     fun json(c: Context) = JSONObject()
@@ -48,17 +48,17 @@ object Prefs {
 }
 
 /**
- * Кеша слушает всегда: foreground-сервис, микрофон -> VAD (отрезает фразы) -> GigaAM -> слово «Кеша»
+ * Джарвис слушает всегда: foreground-сервис, микрофон -> VAD (отрезает фразы) -> GigaAM -> слово «Джарвис»
  * -> команда: сначала команды телефона (PhoneControl), потом ядро в Termux -> озвучка.
  */
-class KeshaService : Service(), TextToSpeech.OnInitListener {
+class JarvisService : Service(), TextToSpeech.OnInitListener {
 
     companion object {
-        @Volatile var instance: KeshaService? = null
+        @Volatile var instance: JarvisService? = null
         private const val RATE = 16000
         private const val FRAME = 480                    // 30 мс
-        private const val GATE_SAMPLES = 16000 * 16 / 10      // 1,6 с: окно проверки слова «Кеша»
-        private const val ARM_MS = 8000L                 // после одного «Кеша» ждём команду столько
+        private const val GATE_SAMPLES = 16000 * 16 / 10      // 1,6 с: окно проверки слова «Джарвис»
+        private const val ARM_MS = 8000L                 // после одного «Джарвис» ждём команду столько
         private const val MIN_VOICED = 8                 // минимум кадров речи (0,24 с), иначе это щелчок
         private const val END_SILENCE = 22               // конец фразы: ~0,66 с тишины
         private const val MAX_FRAMES = 400               // не дольше 12 с
@@ -71,7 +71,7 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
         Thread {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             r.run()
-        }.also { it.name = "kesha-infer" }
+        }.also { it.name = "jarvis-infer" }
     }
     private val queued = AtomicInteger(0)
     private var gigaam: Gigaam? = null
@@ -93,13 +93,13 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
         control = PhoneControl(this)
         startForeground(1, notification())
         wake = (getSystemService(POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kesha:listen").also { it.acquire() }
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jarvis:listen").also { it.acquire() }
         tts = TextToSpeech(this, this)
         Thread { loadModelAndListen() }.start()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // самопроверка без голоса: am startservice -n ru.kesha.app/.KeshaService --es wav /sdcard/Download/t.wav [--ez run true]
+        // самопроверка без голоса: am startservice -n ru.jarvis.app/.JarvisService --es wav /sdcard/Download/t.wav [--ez run true]
         return START_STICKY
     }
 
@@ -118,23 +118,23 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
                 while (g == null && tries++ < 60) { Thread.sleep(1000); g = gigaam }
                 val t0 = System.currentTimeMillis()
                 val text = g?.recognize(pcm).orEmpty()
-                android.util.Log.i("Kesha", "WAVTEST %d мс (%.1f с звука): %s".format(
+                android.util.Log.i("Jarvis", "WAVTEST %d мс (%.1f с звука): %s".format(
                     System.currentTimeMillis() - t0, pcm.size / 16000.0, text))
                 if (run && text.isNotBlank()) onUtterance(text)
-            } catch (e: Throwable) { android.util.Log.e("Kesha", "WAVTEST", e) }
+            } catch (e: Throwable) { android.util.Log.e("Jarvis", "WAVTEST", e) }
         }
     }
 
     private fun notification(): Notification {
-        val chan = "kesha_listen"
+        val chan = "jarvis_listen"
         if (Build.VERSION.SDK_INT >= 26) {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
-                NotificationChannel(chan, "Кеша слушает", NotificationManager.IMPORTANCE_LOW))
+                NotificationChannel(chan, "Джарвис слушает", NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0))
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, chan) else Notification.Builder(this)
-        return b.setContentTitle("Кеша").setContentText("Слушаю: скажи «Кеша ...»")
+        return b.setContentTitle("Джарвис").setContentText("Слушаю: скажи «Джарвис ...»")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentIntent(open).setOngoing(true).build()
     }
 
@@ -146,11 +146,11 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
             UiBus.state("THINKING", "загружаю GigaAM")
             val t0 = System.currentTimeMillis()
             gigaam = Gigaam(this)
-            android.util.Log.i("Kesha", "GigaAM загружен за ${System.currentTimeMillis() - t0} мс")
+            android.util.Log.i("Jarvis", "GigaAM загружен за ${System.currentTimeMillis() - t0} мс")
             setState("IDLE")
             if (!Prefs.get(this, "mic_muted")) startMic()
         } catch (e: Throwable) {
-            android.util.Log.e("Kesha", "GigaAM", e)
+            android.util.Log.e("Jarvis", "GigaAM", e)
             UiBus.state("ERROR", "GigaAM: ${e.message}")
         }
     }
@@ -158,7 +158,7 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
     @Synchronized private fun startMic() {
         if (running || gigaam == null) return
         running = true
-        micThread = Thread { micLoop() }.also { it.name = "kesha-mic"; it.start() }
+        micThread = Thread { micLoop() }.also { it.name = "jarvis-mic"; it.start() }
     }
 
     @Synchronized private fun stopMic() {
@@ -239,12 +239,12 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
                 val g = gigaam
                 var text: String
                 if (g != null && pcm.size > GATE_SAMPLES && System.currentTimeMillis() >= armedUntil) {
-                    // слово «Кеша» в начале фразы: сначала расшифровываем только первые ~1,6 с.
+                    // слово «Джарвис» в начале фразы: сначала расшифровываем только первые ~1,6 с.
                     // Болтовня вокруг отсеивается за ~1 с вместо расшифровки всей фразы (на этом телефоне это 2-9 с).
                     val head = g.recognize(pcm.copyOfRange(0, GATE_SAMPLES)).trim()
                     val w = Core.wake(head)
                     if (w == null || !w.woke) {
-                        android.util.Log.i("Kesha", "GigaAM %d мс (голова %.1f из %.1f с): без «Кеша»: %s".format(
+                        android.util.Log.i("Jarvis", "GigaAM %d мс (голова %.1f из %.1f с): без «Джарвис»: %s".format(
                             System.currentTimeMillis() - t0, GATE_SAMPLES / 16000.0, pcm.size / 16000.0, head))
                         if (stateName == "WAKE") setState("IDLE")
                         return@execute
@@ -253,12 +253,12 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
                 } else {
                     text = g?.recognize(pcm)?.trim().orEmpty()
                 }
-                android.util.Log.i("Kesha", "GigaAM %d мс (%.1f с звука): %s".format(
+                android.util.Log.i("Jarvis", "GigaAM %d мс (%.1f с звука): %s".format(
                     System.currentTimeMillis() - t0, pcm.size / 16000.0, text))
                 if (text.isNotEmpty()) onUtterance(text)
                 else if (stateName == "WAKE") setState("IDLE")
             } catch (e: Throwable) {
-                android.util.Log.e("Kesha", "recognize", e)
+                android.util.Log.e("Jarvis", "recognize", e)
                 setState("ERROR", "распознавание: ${e.message}")
                 main.postDelayed({ if (stateName == "ERROR") setState("IDLE") }, 4000)   // разовый сбой не должен залипать
             } finally {
@@ -279,7 +279,7 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
         } else {
             val w = Core.wake(text)
             if (w == null || !w.woke) { setState("IDLE"); return }
-            if (w.rest.isBlank()) {                       // только «Кеша» — ждём команду
+            if (w.rest.isBlank()) {                       // только «Джарвис» — ждём команду
                 armedUntil = now + ARM_MS
                 setState("LISTENING")
                 main.postDelayed({ if (System.currentTimeMillis() >= armedUntil && stateName == "LISTENING") setState("IDLE") }, ARM_MS + 200)
@@ -298,7 +298,7 @@ class KeshaService : Service(), TextToSpeech.OnInitListener {
             val norm = Core.digits(text)
             val answer = control.handle(norm)
                 ?: Core.command(text)
-                ?: "Ядро Кеши не отвечает. Открой Termux, оно запустится само."
+                ?: "Ядро Джарвиса не отвечает. Открой Termux, оно запустится само."
             val reply = answer.ifBlank { "Не понял команду" }
             UiBus.event(source, text, reply)
             speak(reply)

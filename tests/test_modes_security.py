@@ -72,7 +72,7 @@ def test_blacklisted_apps_never_open(phrase, monkeypatch, tmp_path):
     reply = handle_command(phrase, "telegram")
     assert opened == []
     assert reply.startswith("Не буду открывать")
-    assert "BLOCKED | telegram" in (tmp_path / "kesha.log").read_text(encoding="utf-8")
+    assert "BLOCKED | telegram" in (tmp_path / "jarvis.log").read_text(encoding="utf-8")
 
 
 def test_open_app_does_not_launch_random_programs(monkeypatch):
@@ -147,7 +147,7 @@ def test_announce_goes_to_ui_and_notification(monkeypatch):
     monkeypatch.setitem(__import__("sys").modules, "voice", type("V", (), {"say": staticmethod(lambda t: None)}))
     core.announce("Напоминаю: чай", title="Напоминание")
     assert ("Напоминание", "Напоминаю: чай") in shown
-    assert ("kesha", "Напоминаю: чай") in events
+    assert ("jarvis", "Напоминаю: чай") in events
 
 
 # ---------- голосовой цикл: Ctrl+Space, wake word, ошибки ----------
@@ -208,7 +208,7 @@ def test_misheard_wake_word_at_start(loop):
 def test_heard_phrases_are_logged(loop, tmp_path):
     make, said, sounds, handled = loop
     make(["какой-то разговор рядом"]).step()
-    log = (tmp_path / "kesha.log").read_text(encoding="utf-8")
+    log = (tmp_path / "jarvis.log").read_text(encoding="utf-8")
     assert "HEARD | voice | какой-то разговор рядом" in log and "wake=нет" in log
 
 
@@ -384,7 +384,7 @@ def test_pure_background_video_ignored(loop, tmp_path):
     vl.vad.record = record
     vl.step()
     assert handled == [] and said == []
-    assert "(фон)" in (tmp_path / "kesha.log").read_text(encoding="utf-8")
+    assert "(фон)" in (tmp_path / "jarvis.log").read_text(encoding="utf-8")
 
 
 def test_long_background_phrase_without_wake_ignored(loop):

@@ -31,7 +31,7 @@ data/
 .pytest_cache/
 voices_preview/
 .py
-kesha_compil/*.exe
+jarvis_compil/*.exe
 .claude/
 CLAUDE.md
 *.lnk
@@ -55,4 +55,4 @@ ngrok.txt
 data/telegram_users.json
 
 # лаунчер собирается launcher/build.bat
-/Kesha.exe
+/Jarvis.exe

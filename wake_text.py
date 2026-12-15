@@ -46,7 +46,7 @@ def _one_edit(a, b):
 _LIKES = [WAKE] + ([WAKE["also"]] if "also" in WAKE else [])
 
 
-def _like_kesha(w):
+def _like_wake(w):
     return w not in NOT_WAKE and any(
         p["like_len"][0] <= len(w) <= p["like_len"][1] and w[0] in p["like_first"] and _one_edit(w, p["like"])
         for p in _LIKES)
@@ -60,7 +60,7 @@ def find_wake(text, strong_only=False):
     for i, m in enumerate(words):
         w = _norm(m.group(0))
         at_start = i == 0 or (i == 1 and _norm(words[0].group(0)) in FILLERS)
-        if w in _STRONG or (not strong_only and at_start and (w in _WEAK or _like_kesha(w))):
+        if w in _STRONG or (not strong_only and at_start and (w in _WEAK or _like_wake(w))):
             spans.append((m.start(), m.end()))
     return spans
 
@@ -108,7 +108,7 @@ def _edits(a, b):
     return prev[-1]
 
 
-def near_kesha(text) -> bool:
+def near_wake(text) -> bool:
     """Мягкая проверка для второй ступени wake word: короткая фраза, первое слово
     на 2 буквы от «кеша» («тише», «меше» — так GigaAM слышит быстрое «Кеша»)."""
     words = [_norm(m.group(0)) for m in _WORD.finditer(text or "")]

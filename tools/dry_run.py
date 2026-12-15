@@ -39,7 +39,7 @@ def _stub_everything(tmp):
     import AppOpener
     AppOpener.open = AppOpener.close = noop
     import klog, notify, settings
-    klog.set_path(tmp / "kesha.log")
+    klog.set_path(tmp / "jarvis.log")
     notify.enabled = False
     settings.use_file(tmp / "settings.json")
     import core
@@ -94,7 +94,7 @@ def main():
     src = Path(args[0]) if args else ROOT / "tools" / "phrases.txt"
     phrases = [l.strip() for l in src.read_text(encoding="utf-8").splitlines()
                if l.strip() and not l.lstrip().startswith("#")]
-    core = _stub_everything(Path(tempfile.mkdtemp(prefix="kesha_dry_")))
+    core = _stub_everything(Path(tempfile.mkdtemp(prefix="jarvis_dry_")))
     names = []
     core.on_command(lambda s, n, t, r: names.append(n))
 

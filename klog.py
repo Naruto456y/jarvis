@@ -1,5 +1,5 @@
 """
-Лог непонятных фраз (волна 2): logs/kesha.log.
+Лог непонятных фраз (волна 2): logs/jarvis.log.
 
 Формат строки:  время | ТИП | источник | что сказал пользователь | детали
 Типы:
@@ -17,7 +17,7 @@ from logging.handlers import RotatingFileHandler
 
 from config import UNKNOWN_LOG_FILE
 
-_log = logging.getLogger("kesha.phrases")
+_log = logging.getLogger("jarvis.phrases")
 _log.setLevel(logging.INFO)
 _log.propagate = False   # не дублировать в root-логгер (telegram_bot его настраивает)
 _handler = None

@@ -6,7 +6,7 @@ from starlette.requests import HTTPConnection
 
 from config import WEB_PASSWORD
 
-COOKIE_NAME = "kesha_auth"
+COOKIE_NAME = "jarvis_auth"
 _sessions = set()
 
 

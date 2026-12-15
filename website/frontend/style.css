@@ -350,7 +350,7 @@ body {
     .text-controls input { font-size: 12px; }
     .text-controls button { font-size: 12px; padding: 4px 10px; }
 }
-/* Состояние Кеши (WebSocket) */
+/* Состояние Джарвиса (WebSocket) */
 .k-status { display:inline-flex; align-items:center; gap:6px; padding:4px 12px;
     border-radius:20px; background:rgba(0,0,0,0.25); color:#fff; font-size:13px; font-weight:600; }
 .k-status .k-dot { width:10px; height:10px; border-radius:50%; background:#999;

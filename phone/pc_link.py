@@ -1,8 +1,8 @@
-"""Связь телефона с ноутбуком: команды ПК выполняет веб-сервер Кеши на ноуте.
+"""Связь телефона с ноутбуком: команды ПК выполняет веб-сервер Джарвиса на ноуте.
 
-Настройка (переменные окружения или файл ~/.kesha_phone.env с строками KEY=VALUE):
-  KESHA_PC_URL       http://192.168.1.109:8000   (или адрес Tailscale)
-  KESHA_PC_PASSWORD  пароль веб-интерфейса Кеши (WEB_PASSWORD на ноуте)
+Настройка (переменные окружения или файл ~/.jarvis_phone.env с строками KEY=VALUE):
+  JARVIS_PC_URL       http://192.168.1.109:8000   (или адрес Tailscale)
+  JARVIS_PC_PASSWORD  пароль веб-интерфейса Джарвиса (WEB_PASSWORD на ноуте)
 Не задано — команды ПК на телефоне просто отвечают «только на ПК».
 """
 import json
@@ -10,7 +10,7 @@ import os
 import urllib.request
 from http.cookiejar import CookieJar
 
-_ENV_FILE = os.path.expanduser("~/.kesha_phone.env")
+_ENV_FILE = os.path.expanduser("~/.jarvis_phone.env")
 
 
 def _setting(name):
@@ -41,15 +41,15 @@ def _post(url, payload, timeout=20):
 
 def _login(base):
     global _logged_in
-    _post(base + "/login", {"password": _setting("KESHA_PC_PASSWORD")})
+    _post(base + "/login", {"password": _setting("JARVIS_PC_PASSWORD")})
     _logged_in = True
 
 
 def forward(text):
     """Выполнить команду на ноутбуке. -> ответ или None, если ноут недоступен."""
     global _logged_in
-    base = _setting("KESHA_PC_URL").rstrip("/")
-    if not base or not _setting("KESHA_PC_PASSWORD"):
+    base = _setting("JARVIS_PC_URL").rstrip("/")
+    if not base or not _setting("JARVIS_PC_PASSWORD"):
         return None
     for attempt in (1, 2):
         try:

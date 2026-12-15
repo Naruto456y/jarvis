@@ -1,6 +1,6 @@
 """Wake word на Porcupine.
 
-По умолчанию — встроенное слово 'computer'. Своё слово «Кеша»:
+По умолчанию — встроенное слово 'computer'. Своё слово «Джарвис»:
   1) на console.picovoice.ai обучи ключевое слово (язык Russian) -> скачай .ppn;
   2) положи его в models/porcupine/ (или укажи PICOVOICE_KEYWORD_PATH в .env);
   3) для русского слова нужна модель porcupine_params_ru.pv — тоже в models/porcupine/
@@ -69,7 +69,7 @@ class WakeWordDetector:
 
     def wait_for_wake(self, timeout=None, should_pause=None):
         """Блокируется до детекции. True — услышал, False — таймаут/stop().
-        should_pause() -> True: кадры выбрасываются (Кеша сейчас говорит)."""
+        should_pause() -> True: кадры выбрасываются (Джарвис сейчас говорит)."""
         self._stop = False
         deadline = None if timeout is None else time.time() + timeout
         fmt = "h" * self.frame_length

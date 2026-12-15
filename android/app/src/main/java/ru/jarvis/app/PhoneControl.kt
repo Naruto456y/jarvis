@@ -1,4 +1,4 @@
-package ru.kesha.app
+package ru.jarvis.app
 
 import android.app.SearchManager
 import android.bluetooth.BluetoothAdapter
@@ -17,7 +17,7 @@ import java.util.Locale
 
 /**
  * Управление самим телефоном: приложения, громкость, фонарик, Wi-Fi, яркость, будильник...
- * Вызывается раньше ядра Кеши: ядро знает команды ПК, а это команды Android.
+ * Вызывается раньше ядра Джарвиса: ядро знает команды ПК, а это команды Android.
  * handle() -> ответ или null («не моя команда», тогда фраза уходит в ядро).
  */
 class PhoneControl(private val ctx: Context) {
@@ -234,7 +234,7 @@ class PhoneControl(private val ctx: Context) {
     )
 
     private fun openApp(t: String): String? {
-        val m = Regex("^(?:кеша |кеш )?(?:открой|запусти|включи|открыть|запустить)\\s+(?:приложение\\s+)?(.+)$").find(t)
+        val m = Regex("^(?:джарвис |кеша |кеш )?(?:открой|запусти|включи|открыть|запустить)\\s+(?:приложение\\s+)?(.+)$").find(t)
             ?: return null
         val q = m.groupValues[1].trim()
         if (q.isEmpty()) return null

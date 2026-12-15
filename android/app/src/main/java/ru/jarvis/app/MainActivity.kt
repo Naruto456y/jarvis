@@ -1,4 +1,4 @@
-package ru.kesha.app
+package ru.jarvis.app
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -17,7 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
 
-/** Окно Кеши: тот же интерфейс, что на ПК (desktop/ui_naru), в WebView. Вся логика в KeshaService. */
+/** Окно Джарвиса: тот же интерфейс, что на ПК (desktop/ui_naru), в WebView. Вся логика в JarvisService. */
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
@@ -41,7 +41,7 @@ class MainActivity : Activity() {
                     UiBus.state(st, tx)
                 }
             }
-            addJavascriptInterface(Native(), "KeshaNative")
+            addJavascriptInterface(Native(), "JarvisNative")
         }
         setContentView(web)
         android.webkit.WebView.setWebContentsDebuggingEnabled(true)   // chrome://inspect для замеров FPS
@@ -59,8 +59,8 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        // самопроверка: am start -n ru.kesha.app/.MainActivity --es wav /sdcard/Download/t1.wav [--ez run true]
-        intent?.getStringExtra("wav")?.let { KeshaService.instance?.runWavTest(it, intent.getBooleanExtra("run", false)) }
+        // самопроверка: am start -n ru.jarvis.app/.MainActivity --es wav /sdcard/Download/t1.wav [--ez run true]
+        intent?.getStringExtra("wav")?.let { JarvisService.instance?.runWavTest(it, intent.getBooleanExtra("run", false)) }
     }
 
     private fun ensureService() {
@@ -68,7 +68,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
             return
         }
-        val i = Intent(this, KeshaService::class.java)
+        val i = Intent(this, JarvisService::class.java)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
     }
 
@@ -78,7 +78,7 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        // «НАЗАД» закрывает панель команд, иначе сворачиваем (Кеша продолжает слушать)
+        // «НАЗАД» закрывает панель команд, иначе сворачиваем (Джарвис продолжает слушать)
         web.evaluateJavascript("(function(){var o=document.body.classList.contains('show-cmds');" +
             "document.body.classList.remove('show-cmds');return o;})()") { r ->
             if (r != "true") moveTaskToBack(true)
@@ -93,8 +93,8 @@ class MainActivity : Activity() {
     /** То, что script.js вызывает вместо QWebChannel (см. ui_extra/android_bridge.js). */
     inner class Native {
         @JavascriptInterface fun sendCommand(text: String) {
-            KeshaService.instance?.submit(text, "app")
-                ?: UiBus.event("app", text, "Служба Кеши не запущена")
+            JarvisService.instance?.submit(text, "app")
+                ?: UiBus.event("app", text, "Служба Джарвиса не запущена")
         }
         @JavascriptInterface fun listenNow() {}
         @JavascriptInterface fun getCommands(): String = Core.commandsJson()
@@ -102,7 +102,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setSetting(key: String, valueJson: String) {
             val v = valueJson.trim() == "true"
             if (key == "mic_muted" || key == "silent") Prefs.set(this@MainActivity, key, v)
-            if (key == "mic_muted") KeshaService.instance?.setMuted(v)
+            if (key == "mic_muted") JarvisService.instance?.setMuted(v)
             UiBus.setting(key, valueJson)
         }
     }

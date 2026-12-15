@@ -29,8 +29,8 @@ REAL_DB = -37.0             # средняя громкость настоящи
 # эти команды сами решают «не моё» (возвращают None) и без заглушек опасны: условие повторяем, дело — нет
 GUARDS = {
     "tell_claude": lambda t: True,
-    "restart_kesha": lambda t: True,
-    "quit_kesha": lambda t: len(t.split()) <= 3,
+    "restart_jarvis": lambda t: True,
+    "quit_jarvis": lambda t: len(t.split()) <= 3,
     "robot_move": lambda t: "голос" not in t,
     "send_message": lambda t: bool(re.search(r"\b(напиши|отправь|скинь|передай|скажи|сообщи|черкни|отпиши|сообщение)\b", t)),
     "remember_fact": lambda t: True,
@@ -43,7 +43,7 @@ class Router:
 
     def __init__(self):
         import dry_run
-        self.core = core = dry_run._stub_everything(Path(tempfile.mkdtemp(prefix="kesha_bench_")))
+        self.core = core = dry_run._stub_everything(Path(tempfile.mkdtemp(prefix="jarvis_bench_")))
         self.hit = None
         core.on_command(self._note)
         core._brain = lambda *a, **k: None                  # нейросеть не зовём: мерим понимание команд
@@ -198,7 +198,7 @@ def run_wake():
 
 
 def only_one():
-    """Две проверки разом портят общий файл AppOpener (app_names_temp.json), и Кеша потом не стартует."""
+    """Две проверки разом портят общий файл AppOpener (app_names_temp.json), и Джарвис потом не стартует."""
     import msvcrt
     BENCH.mkdir(parents=True, exist_ok=True)
     f = open(BENCH / ".lock", "w")

@@ -1,7 +1,7 @@
 """Вход в MCP-сервер по OAuth (PKCE): python tools/mcp_login.py ticktick
 
 Открывает браузер на странице входа сервера, ловит ответ на localhost:8917 и кладёт токены в keyring
-(сервис kesha-mcp). Логин и пароль вводит ТОЛЬКО пользователь на сайте сервиса - Кеша их не видит.
+(сервис jarvis-mcp). Логин и пароль вводит ТОЛЬКО пользователь на сайте сервиса - Джарвис их не видит.
 """
 import asyncio
 import sys
@@ -58,7 +58,7 @@ async def login(name: str) -> int:
             await asyncio.sleep(0.5)
         raise TimeoutError("не дождался входа")
 
-    meta = OAuthClientMetadata(client_name="Kesha", redirect_uris=[f"http://localhost:{PORT}/callback"],
+    meta = OAuthClientMetadata(client_name="Jarvis", redirect_uris=[f"http://localhost:{PORT}/callback"],
                                grant_types=["authorization_code", "refresh_token"],
                                response_types=["code"], scope=cfg.get("scope"),
                                token_endpoint_auth_method="none")

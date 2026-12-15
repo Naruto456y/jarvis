@@ -1,4 +1,4 @@
-"""Telegram-бот Кеша."""
+"""Telegram-бот Джарвис."""
 import asyncio
 import logging
 from telegram import Update
@@ -6,6 +6,7 @@ from telegram.ext import Application, ContextTypes, CommandHandler, MessageHandl
 
 from core import handle_command
 from config import TELEGRAM_TOKEN, TELEGRAM_ALLOWED_IDS, ICON_PATH
+from persona import name_for
 
 logging.basicConfig(format="%(asctime)s [%(levelname)s] %(message)s", level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)   # иначе в лог попадает URL с токеном
@@ -38,7 +39,7 @@ async def cmd_start(u: Update, c: ContextTypes.DEFAULT_TYPE):
     cats = {}
     for cmd in registry.commands:
         cats.setdefault(cmd["category"], []).append(cmd["description"])
-    txt = "Кеша готов.\n\n"
+    txt = name_for("Джарвис готов.\n\n")
     for cat, items in cats.items():
         txt += "*" + cat + "*\n"
         for it in items[:8]:
@@ -77,7 +78,7 @@ async def on_message(u: Update, c: ContextTypes.DEFAULT_TYPE):
 _conflict_warned = False
 
 CONFLICT_HINT = ("Telegram: Conflict — этот же токен опрашивает ещё одна программа "
-                 "(вторая копия Кеши на другом ПК/сервере, старый скрипт, хостинг). Работает только одна. "
+                 "(вторая копия Джарвиса на другом ПК/сервере, старый скрипт, хостинг). Работает только одна. "
                  "Закрой другую копию или выпусти новый токен: @BotFather → /revoke → впиши его в .env.")
 
 
@@ -111,7 +112,7 @@ def start_bot():
     delay = 5
     while True:   # сеть/VPN моргнула на старте — не умираем, а пробуем снова
         try:
-            log.info("Запуск Telegram-бота Кеша...")
+            log.info("Запуск Telegram-бота Джарвис...")
             app = Application.builder().token(TELEGRAM_TOKEN).build()
             app.add_handler(CommandHandler("start", cmd_start))
             app.add_handler(CommandHandler("say", cmd_say))

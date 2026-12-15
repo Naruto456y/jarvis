@@ -176,7 +176,7 @@ def test_news_mail_reads_only_never_writes_and_is_private(fake_hub, fake_llm, tm
     r = handle_command("кеша что нового на почте", "voice")
     assert r == "Одно письмо от Маши про билеты."
     assert [c[:2] for c in fake_hub.calls] == [("mailru", "unread_summary")] and fake_hub.sent() == []
-    assert "СЕКРЕТНОЕ" not in (tmp_path / "kesha.log").read_text(encoding="utf-8")
+    assert "СЕКРЕТНОЕ" not in (tmp_path / "jarvis.log").read_text(encoding="utf-8")
 
 
 def test_news_without_model_falls_back_to_dry_summary(fake_hub):

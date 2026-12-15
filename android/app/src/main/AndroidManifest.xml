@@ -20,7 +20,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
 
     <application
-        android:label="Кеша"
+        android:label="Джарвис"
         android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
@@ -38,7 +38,7 @@
             </intent-filter>
         </activity>
 
-        <service android:name=".KeshaService" android:exported="false" />
+        <service android:name=".JarvisService" android:exported="false" />
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

@@ -1,4 +1,4 @@
-/* Логика десктоп-интерфейса Кеша */
+/* Логика десктоп-интерфейса Джарвис */
 let bridge = null;
 
 const PREVIEW = /[?&]preview=1/.test(location.search);
@@ -299,11 +299,11 @@ function pulseReactor(ms) {
    ЕДИНЫЙ ОБРАБОТЧИК СОБЫТИЙ ЯДРА
    ============================================================ */
 function onCoreEvent(source, text, response) {
-  if (source === 'kesha') {
-    // Кеша сама: напоминание, будильник, таймер
+  if (source === 'jarvis') {
+    // Джарвис сам: напоминание, будильник, таймер
     spawnCenterBurst('#FFC400');
     pulseReactor(1500);
-    addMessage('⏰ ' + (response || ''), 'bot', 'kesha');
+    addMessage('⏰ ' + (response || ''), 'bot', 'jarvis');
     return;
   }
   if (!text) return;
@@ -329,7 +329,7 @@ function onCoreEvent(source, text, response) {
 
   addMessage(prefix, 'user', source);
   setTimeout(() => {
-    addMessage('Кеша: ' + (response || '...'), 'bot', source);
+    addMessage('Джарвис: ' + (response || '...'), 'bot', source);
   }, 300);
 }
 
@@ -416,14 +416,14 @@ function onSetting(key, value) {
     if (m) {
       m.classList.toggle('active', !!value);
       if (typeof curState !== 'undefined') onState(curState, curText);
-      m.title = value ? 'Микрофон выключен: Кеша не слышит (нажми — включить)' : 'Микрофон включён (нажми — Кеша перестанет слышать)';
+      m.title = value ? 'Микрофон выключен: Джарвис не слышит (нажми — включить)' : 'Микрофон включён (нажми — Джарвис перестанет слышать)';
     }
   }
   if (key === 'silent') {
     const m = document.getElementById('btnSilent');
     if (m) {
       m.classList.toggle('active', !!value);
-      m.title = value ? 'Тихий режим: Кеша молча выполняет команды (нажми — включить звук)' : 'Звук включён (нажми — тихий режим)';
+      m.title = value ? 'Тихий режим: Джарвис молча выполняет команды (нажми — включить звук)' : 'Звук включён (нажми — тихий режим)';
     }
   }
 }
@@ -455,7 +455,7 @@ window.addEventListener('load', function () {
   const btn = document.getElementById('btnSend');
   if (btn) btn.addEventListener('click', sendFromInput);
   window.addEventListener('message', e => {
-    if (PREVIEW && e.data && e.data.kesha_design) applyDesign(e.data.kesha_design);
+    if (PREVIEW && e.data && e.data.jarvis_design) applyDesign(e.data.jarvis_design);
   });
   if (!PREVIEW) setTimeout(initBridge, 200);
   else fetch('/api/settings').then(r => r.json()).then(j => {

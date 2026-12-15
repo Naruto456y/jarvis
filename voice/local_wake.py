@@ -1,5 +1,5 @@
 """
-Свой детектор слова «Кеша», обученный на твоих записях (бесплатно, офлайн, без ключей).
+Свой детектор слова «Джарвис», обученный на твоих записях (бесплатно, офлайн, без ключей).
 Обучение: python tools/train_wake.py. Модель: data/wake/model.pt.
 
 LocalWakeDetector — тот же интерфейс, что у Porcupine (wait_for_wake / stop / label),
@@ -94,7 +94,7 @@ def fires(scores, threshold, hits_needed=2):
 
 
 class LocalWakeDetector:
-    label = "своё слово «Кеша»"
+    label = "своё слово «Джарвис»"
 
     def __init__(self, model_path=MODEL_PATH, device=None, hits_needed=2, cooldown=1.5):
         if not Path(model_path).exists():

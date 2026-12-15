@@ -66,7 +66,7 @@ ALIASES = {
 
 _SKIP = re.compile(r"uninstall|удалить|деинсталл|readme|documentation|dokumentation|website|wiki|faq|"
                    r"release notes|license|help|support|сайт|очистить|настройки запуска|"
-                   r"\(2\)$|reset preferences|generat|генерировать|журнала|^kesha|кеша", re.I)
+                   r"\(2\)$|reset preferences|generat|генерировать|журнала|^jarvis|джарвис|кеша", re.I)
 
 _TR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
                ["a", "b", "v", "g", "d", "e", "e", "zh", "z", "i", "i", "k", "l", "m", "n", "o", "p", "r",

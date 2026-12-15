@@ -1,8 +1,8 @@
 """
 Плавающий значок реактора (волна 3): маленький круг поверх всех окон.
 
-  • цвет = состояние Кеши (ждёт / слушает / думает / говорит / ошибка);
-  • клик — слушать без слова «Кеша» (или выключить звенящий будильник);
+  • цвет = состояние Джарвиса (ждёт / слушает / думает / говорит / ошибка);
+  • клик — слушать без слова «Джарвис» (или выключить звенящий будильник);
   • двойной клик — показать главное окно;
   • правая кнопка — меню (микрофон вкл/выкл, тихий режим, скрыть значок, выход);
   • перетаскивается мышью, место запоминается.
@@ -19,6 +19,8 @@ from PyQt6.QtWidgets import QWidget, QMenu, QApplication
 
 import settings
 import state_manager
+from config import NAME
+from persona import name_for
 
 SIZE = 76
 STATE_COLORS = {
@@ -28,7 +30,7 @@ STATE_COLORS = {
 STATE_CORE = {}            # цвет ядра по состоянию (core из реактора), иначе белый
 STATE_GLOW = {}            # цвет свечения (glow), иначе main
 DARK = {"fill": "#0A2432"}  # тёмная подложка внутри кольца (dark из реактора)
-UI_NAME = os.environ.get("KESHA_UI", "ui_naru")
+UI_NAME = os.environ.get("JARVIS_UI", "ui_naru")
 REACTOR_CONFIG = Path(__file__).parent / UI_NAME / "reactor_config.js"
 # превью Naru хранит свой реактор в отдельной настройке, основной UI — в "reactor"
 REACTOR_KEY = "reactor_naru" if UI_NAME == "ui_naru" else "reactor"
@@ -86,9 +88,10 @@ def icon_config():
 
 
 STATE_TIPS = {
-    "IDLE": "Кеша ждёт", "WAKE": "Слышу!", "LISTENING": "Слушаю…",
+    "IDLE": "Джарвис ждёт", "WAKE": "Слышу!", "LISTENING": "Слушаю…",
     "THINKING": "Думаю…", "SPEAKING": "Говорю", "ERROR": "Ошибка",
 }
+STATE_TIPS = {k: name_for(v) for k, v in STATE_TIPS.items()}
 
 
 class FloatingReactor(QWidget):
@@ -153,7 +156,7 @@ class FloatingReactor(QWidget):
         if state == "WAKE":             # отдельного вида у «слышу» нет
             state = "LISTENING"
         self.state = state if state in STATE_COLORS else "IDLE"
-        self.setToolTip(STATE_TIPS.get(self.state, "Кеша"))
+        self.setToolTip(STATE_TIPS.get(self.state, NAME))
         self.update()
 
     def _apply_setting(self, key):

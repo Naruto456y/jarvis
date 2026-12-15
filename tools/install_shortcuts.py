@@ -1,8 +1,8 @@
 """
-Ярлыки «Кеша» → Kesha.exe с логотипом и тем же AppUserModelID, что ставит main.py:
+Ярлыки «Джарвис» → Jarvis.exe с логотипом и тем же AppUserModelID, что ставит main.py:
   • Пуск      — отсюда «Закрепить на панели задач» (окно и значок сольются в одну кнопку);
   • Рабочий стол;
-  • Автозагрузка — Kesha.exe --minimized (окно стартует свёрнутым).
+  • Автозагрузка — Jarvis.exe --minimized (окно стартует свёрнутым).
 
     python tools/install_shortcuts.py            # создать / обновить
     python tools/install_shortcuts.py --remove   # убрать (и из автозагрузки)
@@ -18,9 +18,11 @@ from win32com.propsys import propsys, pscon
 from win32com.shell import shell, shellcon
 
 ROOT = Path(__file__).resolve().parent.parent
-EXE = ROOT / "Kesha.exe"
-ICON = ROOT / "Media" / "Jarvis.ico"
-NAME = "Кеша.lnk"
+EXE = ROOT / "Jarvis.exe"
+sys.path.insert(0, str(ROOT))
+from config import PERSONA
+ICON = ROOT / "Media" / PERSONA["ico"]
+NAME = "Джарвис.lnk"
 APP_ID = re.search(r'APP_ID = "([^"]+)"', (ROOT / "main.py").read_text(encoding="utf-8")).group(1)
 
 
@@ -40,7 +42,7 @@ def make(path: Path, args: str = ""):
     link.SetArguments(args)
     link.SetWorkingDirectory(str(ROOT))
     link.SetIconLocation(str(ICON), 0)
-    link.SetDescription("Голосовой помощник Кеша")
+    link.SetDescription("Голосовой помощник Джарвис")
     store = link.QueryInterface(propsys.IID_IPropertyStore)
     store.SetValue(pscon.PKEY_AppUserModel_ID, propsys.PROPVARIANTType(APP_ID))
     store.Commit()

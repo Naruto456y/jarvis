@@ -3,7 +3,10 @@
 """
 
 import random
+import re
 from datetime import datetime
+
+from config import ASSISTANT
 
 _GREET = {               # одна фраза, без «как дела» и «пора спать»
     "morning": ["Доброе утро!"],
@@ -30,3 +33,15 @@ def greeting(now: "datetime | None" = None) -> str:
 
 def startup_phrase(now: "datetime | None" = None) -> str:
     return f"{greeting(now)} Готов к работе."
+
+
+# Весь код и тексты написаны на «Джарвис». В режиме Кеши имя подменяется по пути к пользователю.
+_FORMS = {"ом": "ей", "е": "е", "у": "е", "а": "и", "": "а"}   # shortcut: «Джарвиса» всегда как родительный
+_NAME_RE = re.compile(r"Джарвис(ом|е|у|а)?")
+
+
+def name_for(text):
+    """Текст для пользователя с именем выбранного ассистента (ASSISTANT в main.py)."""
+    if ASSISTANT != "kesha" or type(text) is not str:       # Question (dialog) и прочее не трогаем
+        return text
+    return _NAME_RE.sub(lambda m: "Кеш" + _FORMS[m.group(1) or ""], text)

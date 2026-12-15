@@ -2,7 +2,7 @@
 Календарь (волна 4).
 
 Читает события из:
-  • своего календаря Кеши — data/calendar.json (работает всегда);
+  • своего календаря Джарвиса — data/calendar.json (работает всегда);
   • Google / Яндекс по ICS-ссылке (CALENDAR_ICS_URLS в .env), включая повторяющиеся.
 Пишет:
   • в свой календарь;
@@ -127,8 +127,8 @@ def _ics_for(item):
         return datetime.fromisoformat(iso).strftime("%Y%m%dT%H%M%S")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     summary = item["title"].replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;")
-    return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Kesha//RU\r\nBEGIN:VEVENT\r\n"
-            f"UID:{item['id']}@kesha\r\nDTSTAMP:{stamp}\r\nDTSTART:{fmt(item['start'])}\r\n"
+    return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Jarvis//RU\r\nBEGIN:VEVENT\r\n"
+            f"UID:{item['id']}@jarvis\r\nDTSTAMP:{stamp}\r\nDTSTART:{fmt(item['start'])}\r\n"
             f"DTEND:{fmt(item['end'])}\r\nSUMMARY:{summary}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
 
 
