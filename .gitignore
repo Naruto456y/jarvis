@@ -56,3 +56,4 @@ data/telegram_users.json
 
 # лаунчер собирается launcher/build.bat
 /Jarvis.exe
+data/contacts.json

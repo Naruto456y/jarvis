@@ -2438,3 +2438,4 @@ for _cat, _cmds in COMMAND_CATEGORIES.items():
 # ============================================================
 import features  # noqa: E402,F401  — регистрирует свои команды
 import features.chats  # noqa: E402,F401  — мессенджеры через MCP
+import features.calls  # noqa: E402,F401  — звонки и чаты по номеру (data/contacts.json)

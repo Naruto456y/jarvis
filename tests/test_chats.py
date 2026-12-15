@@ -4,7 +4,7 @@ import json
 import pytest
 
 import core
-from features import chats
+from features import chats, contacts
 
 
 class FakeHub:
@@ -30,10 +30,10 @@ class FakeHub:
 
 
 @pytest.fixture
-def fake(monkeypatch):
+def fake(monkeypatch, tmp_path):
     h = FakeHub()
     monkeypatch.setattr(chats, "hub", h)
-    monkeypatch.setattr(chats, "WA_JIDS", {})            # настоящие номера семьи в тестах не нужны
+    monkeypatch.setattr(contacts, "PATH", tmp_path / "нет.json")      # настоящие номера в тестах не нужны
     monkeypatch.setattr(chats, "ALIASES", {})
     monkeypatch.setattr(chats, "current_woke", lambda: True)
     return h
@@ -67,7 +67,7 @@ def test_max_send_and_call(fake):
 
 @pytest.mark.parametrize("phrase,cmd", [
     ("напиши папе в вотсап привет", "chat_message"), ("открой макс", "open_max"), ("напиши саше в максе привет", "chat_message"),
-    ("позвони саше в максе", "chat_message"), ("прочитай последнее от мамы", "chat_last"),
+    ("позвони саше в максе", "call_contact"), ("прочитай последнее от мамы", "chat_last"),
     ("что нового в максе", "news_max"), ("что у меня в тиктике", "list_notes"),
 ])
 def test_phrases(phrase, cmd):

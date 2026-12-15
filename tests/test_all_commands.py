@@ -7,7 +7,7 @@ import core
 from config import FUZZY_MIN_LEN
 from nlu import fuzzy_find, normalize
 
-PASS_THROUGH = {"open_app", "stop_alarm", "translate_free"}   # отдают None, если фраза не их
+PASS_THROUGH = {"open_app", "stop_alarm", "translate_free", "call_contact", "open_contact_chat"}   # отдают None, если фраза не их
 FUZZY_MIN_SHARE = 0.7
 
 # типичные ошибки GigaAM: аканье, е/и, глухие/звонкие, мягкий знак, обрезанный конец слова

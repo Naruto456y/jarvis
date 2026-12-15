@@ -5,7 +5,7 @@ import re
 import pytest
 
 from brain.mcp_client import McpAuthRequired, McpError, McpUnavailable
-from features import chats, inbox
+from features import chats, contacts, inbox
 
 BAD = re.compile(r'[{}\[\]"<>]|[^\w\s.,!?:;+%/@№-]')           # JSON, скобки, кавычки, эмодзи
 
@@ -47,10 +47,10 @@ def hub(fake_hub):
 
 
 @pytest.fixture(autouse=True)
-def woke(monkeypatch):
+def woke(monkeypatch, tmp_path):
     monkeypatch.setattr(inbox, "current_woke", lambda: True)
     monkeypatch.setattr(chats, "current_woke", lambda: True)
-    monkeypatch.setattr(chats, "WA_JIDS", {})
+    monkeypatch.setattr(contacts, "PATH", tmp_path / "нет.json")
     monkeypatch.setattr(chats, "ALIASES", {})
 
 
@@ -155,12 +155,18 @@ def test_whatsapp_prefers_exact_name_not_grandma(book):
     _ok(r, 330)
 
 
-def test_whatsapp_papa_via_alias_and_jid(book, monkeypatch):
+def test_whatsapp_papa_via_number_then_alias(book, monkeypatch, tmp_path):
+    book.responses[("whatsapp", "wa_list_chats")] = json.dumps({"chats": [
+        {"chat_jid": "c@s", "name": "Дедушка(папа)", "is_group": False},
+        {"chat_jid": "79000000001@s.whatsapp.net", "name": "Valeh", "is_group": False}]})
     monkeypatch.setattr(chats, "ALIASES", {"папа": ["valeh"]})
-    monkeypatch.setattr(chats, "WA_JIDS", {"папа": "d@s"})
-    assert "d@s" in chats.chat_last("что написал папа в вотсапе")
-    monkeypatch.setattr(chats, "WA_JIDS", {})
-    assert "d@s" in chats.chat_last("что написал папа в вотсапе")        # без JID: по алиасу, не «Дедушка(папа)»
+    f = tmp_path / "c.json"
+    f.write_text(json.dumps({"папа": {"phone": "+7 (900) 000-00-01", "aliases": ["батя"]}}), encoding="utf-8")
+    monkeypatch.setattr(contacts, "PATH", f)
+    assert "79000000001@s.whatsapp.net" in chats.chat_last("что написал папа в вотсапе")      # по номеру
+    assert "79000000001@s.whatsapp.net" in chats.chat_last("что написал бате в вотсапе")      # по алиасу контакта
+    monkeypatch.setattr(contacts, "PATH", tmp_path / "нет.json")
+    assert "79000000001@s.whatsapp.net" in chats.chat_last("что написал папа в вотсапе")      # без номера: по имени-алиасу
 
 
 def test_max_sasha_and_attachment(book):

@@ -22,10 +22,8 @@ _CHANNELS = {
 _CHANNEL_RE = {k: re.compile(r"(?:\b(?:в|через|по)\s+)(?:мессенджер\w*\s+)?(?:" + v + r")\b") for k, v in _CHANNELS.items()}
 _VERB = r"^(?:напиши|отправь|скинь|передай|скажи|сообщи|черкни|отпиши|позвони|набери)\s+"
 _FILLER = {"что", "сообщение", "-", "мол", "пожалуйста", "ему", "ей"}
-# семья: в контактах не «папа», а имя; в Вотсапе - точный JID (есть тёзки). Совпадение по имени, затем по алиасам
+# семья: в контактах не «папа», а имя. Номера - в data/contacts.json (features/contacts.py), по номеру чат Вотсапа точный
 ALIASES = {"папа": ["valeh"]}
-WA_JIDS = {"папа": "79684473332@s.whatsapp.net", "мама": "79685999343@s.whatsapp.net",
-           "бабушка": "48452639753@s.whatsapp.net"}
 _JUNK = re.compile(r"https?://\S+|www\.\S+")
 _KEEP = re.compile(r"[^\w\s.,!?:;+%/@№-]|_")
 
@@ -115,9 +113,11 @@ def find_chat(key, name):
             rows = json.loads(hub.call("whatsapp", "wa_list_chats", {"limit": 200})).get("chats", [])
         except (McpError, ValueError, KeyError):
             return None
-        jid = next((WA_JIDS[f] for f in forms if f in WA_JIDS), None)
+        from features import contacts
+        found = contacts.lookup(name)
+        jid = contacts.wa_jid(found[1]) if found else None
         if jid:
-            return jid, next((c["name"] for c in rows if c.get("chat_jid") == jid), forms[min(1, len(forms) - 1)].capitalize())
+            return jid, next((c["name"] for c in rows if c.get("chat_jid") == jid), found[0].capitalize())
         hit = _best(rows, forms, lambda r: r.get("name"))
         return (hit["chat_jid"], hit["name"]) if hit else None
     hit = _best(pool, forms, lambda r: r["_n"]) or (pool[0] if pool and key == "telegram" else None)
