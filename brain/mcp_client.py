@@ -45,6 +45,64 @@ def load_config(path=None) -> dict:
     return data.get("servers", {})
 
 
+def save_config(servers: dict, path=None):
+    """Записать список серверов целиком (секретов в нём нет)."""
+    target = Path(path or config.MCP_SERVERS_FILE)
+    tmp = target.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"servers": servers}, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(target)
+    hub._servers = None                     # перечитать при следующем обращении
+
+
+def set_enabled(server: str, on: bool, path=None) -> bool:
+    servers = load_config(path)
+    if server not in servers:
+        return False
+    if on:
+        servers[server].pop("enabled", None)
+    else:
+        servers[server]["enabled"] = False
+        hub.drop(server)
+    save_config(servers, path)
+    return True
+
+
+def add_server(name: str, command: str, args: str = "", path=None) -> str:
+    """Новый stdio-сервер. -> "" или текст ошибки. Инструментов он пока не разрешает: read/write пустые."""
+    import re
+    import shlex
+    name = (name or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9_-]{1,32}", name):
+        return "Имя: латиница, цифры, - и _, до 32 знаков"
+    if not (command or "").strip():
+        return "Нужна команда запуска"
+    servers = load_config(path)
+    if name in servers:
+        return "Сервер с таким именем уже есть"
+    try:
+        arg_list = shlex.split(args or "", posix=False)
+    except ValueError:
+        return "Аргументы не разобрать: проверь кавычки"
+    servers[name] = {"command": command.strip(), "args": arg_list, "read": [], "write": []}
+    save_config(servers, path)
+    return ""
+
+
+def status_of(server: str) -> dict:
+    """Состояние для окна: подключается по-настоящему (list_tools), поэтому вызывать из потока."""
+    cfg = hub.servers.get(server) or {}
+    row = {"name": server, "title": title(server), "enabled": cfg.get("enabled", True) is not False,
+           "state": "off", "tools": 0, "error": ""}
+    if not row["enabled"]:
+        return row
+    try:
+        row["tools"] = len(hub.list_tools(server))
+        row["state"] = "ok"
+    except McpError as e:
+        row["state"], row["error"] = "error", str(e)[:120]
+    return row
+
+
 # ---------- токены в keyring ----------
 class KeyringStorage:
     """TokenStorage для OAuthClientProvider: токены и данные клиента лежат в keyring."""
@@ -202,6 +260,8 @@ class McpHub:
         cfg = self.servers.get(name)
         if not cfg:
             raise McpUnavailable(f"сервер {name} не настроен")
+        if cfg.get("enabled", True) is False:
+            raise McpUnavailable(f"сервер {title(name)} выключен")
         conn = _Conn(name, cfg)
         self._conns[name] = conn
         conn.task = asyncio.ensure_future(self._hold(conn))
@@ -248,13 +308,19 @@ class McpHub:
     def available(self, server: str) -> bool:
         """Можно ли пробовать звать сервер (настроен, есть пакет, для OAuth есть вход)."""
         cfg = self.servers.get(server)
-        if not cfg:
+        if not cfg or cfg.get("enabled", True) is False:
             return False
         try:
             import mcp  # noqa: F401
         except ImportError:
             return False
         return has_login(server) if cfg.get("auth") == "oauth" else True
+
+    def drop(self, server: str):
+        """Закрыть соединение с одним сервером (его выключили)."""
+        conn = self._conns.pop(server, None)
+        if conn:
+            conn.stop.set()
 
     def close(self):
         for conn in list(self._conns.values()):

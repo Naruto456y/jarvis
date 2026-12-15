@@ -13,6 +13,7 @@ class Bridge(QObject):
     core_event = pyqtSignal(str, str, str)     # источник, текст, ответ
     state_event = pyqtSignal(str, str)         # состояние реактора, текст
     setting_event = pyqtSignal(str, str)       # ключ, значение (JSON)
+    mcp_event = pyqtSignal(str)                # список MCP-серверов с состоянием (JSON)
 
     def __init__(self):
         super().__init__()
@@ -117,3 +118,30 @@ class Bridge(QObject):
             settings.set(key, json.loads(value_json))
         except Exception as e:
             print("[bridge] set_setting:", e)
+
+    # ---------- MCP: раздел в окне ----------
+    @pyqtSlot()
+    def mcp_refresh(self):
+        """Список серверов: сначала сразу (без подключения), потом по мере проверки; проверка - в потоке."""
+        from brain import mcp_client as mc
+
+        def work():
+            names = list(mc.hub.servers)
+            rows = [{"name": n, "title": mc.title(n), "state": "wait", "tools": 0, "error": "",
+                     "enabled": mc.hub.servers[n].get("enabled", True) is not False} for n in names]
+            self.mcp_event.emit(json.dumps(rows, ensure_ascii=False))
+            for i, n in enumerate(names):
+                rows[i] = mc.status_of(n)
+                self.mcp_event.emit(json.dumps(rows, ensure_ascii=False))
+        threading.Thread(target=work, daemon=True, name="mcp-status").start()
+
+    @pyqtSlot(str, bool, result=bool)
+    def mcp_set_enabled(self, name, on):
+        from brain import mcp_client as mc
+        return mc.set_enabled(name, on)
+
+    @pyqtSlot(str, str, str, result=str)
+    def mcp_add(self, name, command, args):
+        """Добавить сервер. Возвращает "" или текст ошибки."""
+        from brain import mcp_client as mc
+        return mc.add_server(name, command, args)

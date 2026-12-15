@@ -32,6 +32,7 @@ class JarvisWindow(QMainWindow):
         self.bridge.core_event.connect(lambda s, t, r: self._js("onCoreEvent", s, t, r))
         self.bridge.state_event.connect(lambda st, t: self._js("onState", st, t))
         self.bridge.setting_event.connect(lambda k, v: self._js("onSetting", k, json.loads(v)))
+        self.bridge.mcp_event.connect(lambda j: self._js("onMcp", json.loads(j)))
         self.view.loadFinished.connect(self._on_loaded)
         ui = Path(__file__).parent / os.environ.get("JARVIS_UI", "ui_naru") / "index.html"
         url = QUrl.fromLocalFile(str(ui))

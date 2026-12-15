@@ -6,7 +6,7 @@
 <script src="persona.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="reactor.css?v=6">
-<link rel="stylesheet" href="naru.css?v=5">
+<link rel="stylesheet" href="naru.css?v=6">
 </head>
 <body>
 <div class="edge edge-top"    id="edge-app"></div>
@@ -56,6 +56,19 @@
 
   <aside class="panel panel-right">
     <h2 class="panel-title">Команды</h2>
+    <details class="mcp-fold" id="mcpFold">
+      <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg><span>MCP</span><em id="mcpCount"></em><i class="mcp-chev"></i></summary>
+      <div class="mcp-body">
+        <div id="mcpList" class="mcp-list"><div class="mcp-empty">Открой, чтобы проверить подключения</div></div>
+        <form id="mcpAdd" class="mcp-add" autocomplete="off">
+          <input id="mcpName" type="text" placeholder="имя (latin)" maxlength="32">
+          <input id="mcpCmd" type="text" placeholder="команда запуска">
+          <input id="mcpArgs" type="text" placeholder="аргументы">
+          <button type="submit">ДОБАВИТЬ</button>
+          <div id="mcpMsg" class="mcp-msg"></div>
+        </form>
+      </div>
+    </details>
     <div class="search-box">
       <input type="text" id="cmdSearch" placeholder="Поиск команды...">
       <span class="search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></span>
@@ -70,5 +83,6 @@
 <script src="design.js?v=2"></script>
 <script src="script.js?v=3"></script>
 <script src="naru.js?v=6"></script>
+<script src="mcp.js?v=1"></script>
 </body>
 </html>
