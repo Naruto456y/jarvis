@@ -1,0 +1,216 @@
+"""Раздел C: клиент MCP (на поддельном сервере), список разрешённых инструментов, TickTick, «что нового»."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from brain import llm, mcp_client
+from brain.mcp_client import McpAuthRequired, McpError, McpHub
+from core import handle_command
+from dialog import Question
+
+FAKE = str(Path(__file__).parent / "fake_mcp_server.py")
+
+
+def _hub():
+    return McpHub({"fake": {"command": sys.executable, "args": [FAKE], "read": ["unread_summary"],
+                            "write": ["send_mail"]},
+                   "ghost": {"command": str(Path(__file__).parent / "no_such_server.exe"), "read": ["x"], "write": []},
+                   "oauth": {"url": "https://example.invalid/", "auth": "oauth", "read": ["x"], "write": []}})
+
+
+def test_client_lists_and_calls_tools_of_a_fake_stdio_server(real_mcp):
+    hub = _hub()
+    assert {"unread_summary", "send_mail"} <= set(hub.list_tools("fake"))
+    assert "fake@example.org" in hub.call("fake", "unread_summary", {"limit": 3})
+    assert hub.call("fake", "send_mail", {"to": "a@b.ru", "subject": "s", "body": "b"}) == "sent:a@b.ru"
+    assert hub.is_write("fake", "send_mail") and not hub.is_write("fake", "unread_summary")
+
+
+def test_tool_not_in_allow_list_is_forbidden_even_if_server_has_it(real_mcp):
+    with pytest.raises(McpError, match="не разрешён"):
+        _hub().call("fake", "boom", {})
+    with pytest.raises(McpError, match="не разрешён"):
+        _hub().call("telegram_unknown", "x", {})
+
+
+def test_missing_server_gives_readable_error(real_mcp):
+    with pytest.raises(McpError, match="не установлен"):
+        _hub().call("ghost", "x", {})
+
+
+def test_oauth_server_without_login_says_to_log_in(real_mcp):
+    with pytest.raises(McpAuthRequired, match="войти"):
+        _hub().call("oauth", "x", {})
+    assert not _hub().available("oauth")
+
+
+def test_client_reconnects_after_a_drop(real_mcp):
+    hub = _hub()
+    hub.call("fake", "unread_summary", {})
+    conn = hub._conns["fake"]
+    hub._run(_close(conn), 5)
+    assert "fake@example.org" in hub.call("fake", "unread_summary", {})
+
+
+async def _close(conn):
+    conn.stop.set()
+    import asyncio
+    await asyncio.sleep(0.3)
+
+
+def test_config_file_is_secret_free_and_lists_the_four_servers():
+    cfg = mcp_client.load_config()
+    assert set(cfg) == {"ticktick", "telegram", "whatsapp", "mailru"}
+    text = Path(mcp_client.config.MCP_SERVERS_FILE).read_text(encoding="utf-8").lower()
+    assert "token" not in text and "password" not in text and "secret" not in text
+    assert cfg["ticktick"]["url"] == "https://mcp.ticktick.com/" and cfg["ticktick"]["auth"] == "oauth"
+    assert cfg["telegram"]["url"] == "http://127.0.0.1:8766/mcp" and cfg["whatsapp"]["url"] == "http://127.0.0.1:8100/mcp"
+    assert "send_message" in cfg["telegram"]["write"] and "wa_send" in cfg["whatsapp"]["write"]
+    assert "send_mail" in cfg["mailru"]["write"] and "delete_task" in cfg["ticktick"]["write"]
+    for name, c in cfg.items():          # чтение и запись не пересекаются
+        assert not set(c["read"]) & set(c["write"]), name
+
+
+def test_deleting_and_other_dangerous_tools_are_not_in_the_lists():
+    cfg = mcp_client.load_config()
+    allowed = {t for c in cfg.values() for t in c["read"] + c["write"]}
+    assert not {"delete_mail", "delete_message", "delete_messages_bulk", "delete_chat_history", "wa_logout"} & allowed
+
+
+# ---------- TickTick напрямую ----------
+TASKS = json.dumps({"tasks": [{"id": "t1", "projectId": "p1", "title": "купить молоко"},
+                              {"id": "t2", "projectId": "p1", "title": "помыть посуду"},
+                              {"id": "t3", "projectId": "p2", "title": "сделать уроки"}]})
+
+
+@pytest.fixture
+def tick(fake_hub, monkeypatch):
+    from features import ticktick
+    monkeypatch.setattr(ticktick, "MCP_ENABLED", True)
+    monkeypatch.setattr(ticktick, "_auth_dead_until", 0.0)
+    fake_hub.responses[("ticktick", "filter_tasks")] = TASKS
+    return fake_hub
+
+
+def test_ticktick_list_direct_without_claude(tick):
+    r = handle_command("список дел", "voice")
+    assert r == "Задач 3: купить молоко, помыть посуду, сделать уроки."
+    assert [c[:2] for c in tick.calls] == [("ticktick", "filter_tasks")]
+
+
+def test_ticktick_list_then_delete_second_with_yes(tick):
+    handle_command("список дел", "voice")
+    q = handle_command("удали вторую", "voice")
+    assert q == "Удалить «помыть посуду»?" and tick.sent() == []
+    assert handle_command("да", "voice") == "Удалил из TickTick: помыть посуду"
+    assert tick.sent() == [("ticktick", "delete_task", {"project_id": "p1", "task_id": "t2"})]
+
+
+def test_ticktick_delete_task_chain_choose_then_yes(tick):
+    q = handle_command("удали задачу", "voice")
+    assert isinstance(q, Question) and q.kind == "choice" and "Третья: сделать уроки" in q
+    c = handle_command("третью", "voice")
+    assert c == "Удалить «сделать уроки» из TickTick?"
+    handle_command("да", "voice")
+    assert tick.sent() == [("ticktick", "delete_task", {"project_id": "p2", "task_id": "t3"})]
+
+
+def test_ticktick_complete_by_words(tick):
+    assert handle_command("выполнил задачу посуда", "voice") == "Отметил выполненной: помыть посуду"
+    assert tick.sent() == [("ticktick", "complete_task", {"project_id": "p1", "task_id": "t2"})]
+
+
+def test_ticktick_add_cleans_service_name_and_junk(tick):
+    r = handle_command("добавь задачу э-э в tektik получается найти очки", "voice")
+    assert r == "Добавил в TickTick: найти очки"
+    sent = tick.sent()[0]
+    assert sent[1] == "create_task" and sent[2]["task"]["title"] == "найти очки"
+
+
+@pytest.mark.parametrize("raw,clean", [
+    ("э-э в tektik получается найти очки", "найти очки"),
+    ("помыть посуду в тик-тик", "помыть посуду"),
+    ("ну в тиктик значит купить хлеб", "купить хлеб"),
+    ("в ticktick позвонить маме", "позвонить маме"),
+    ("помыть посуду", "помыть посуду"),
+])
+def test_clean_title(raw, clean):
+    from features import ticktick
+    assert ticktick.clean_title(raw) == clean
+
+
+def test_ticktick_add_with_due_date(tick):
+    handle_command("добавь задачу позвонить маме завтра в 15:00", "voice")
+    task = tick.sent()[0][2]["task"]
+    assert task["title"] == "позвонить маме" and task["dueDate"].endswith("T15:00:00+0300")
+
+
+def test_ticktick_token_expired_says_log_in_and_uses_claude(tick, monkeypatch):
+    from features import ticktick, claude_agent
+    import core
+    tick.responses[("ticktick", "filter_tasks")] = McpAuthRequired("войти")
+    monkeypatch.setattr(ticktick, "ENABLED", True)
+    asked = []
+    monkeypatch.setattr(ticktick, "_ask", lambda task, wait, cache=False: asked.append(task) or wait)
+    r = handle_command("список дел", "voice")
+    assert r.startswith("Нужно войти в TickTick заново.") and "Смотрю TickTick." in r and len(asked) == 1
+    handle_command("список дел", "voice")                  # дальше без повторных попыток прямого пути
+    assert len([c for c in tick.calls if c[1] == "filter_tasks"]) == 1
+
+
+def test_ticktick_no_login_keeps_local_notes_working():
+    assert handle_command("добавь задачу помыть посуду", "voice") == "Добавил в список дел: помыть посуду"
+
+
+def test_ticktick_server_error_is_spoken_not_raised(tick):
+    tick.responses[("ticktick", "filter_tasks")] = McpError("сервер не ответил вовремя")
+    assert handle_command("список дел", "voice") == "TickTick: сервер не ответил вовремя."
+
+
+# ---------- «что нового» ----------
+def test_news_mail_reads_only_never_writes_and_is_private(fake_hub, fake_llm, tmp_path):
+    fake_hub.responses[("mailru", "unread_summary")] = "id=1 от Маши тема Билеты СЕКРЕТНОЕ"
+    fake_llm.say("Одно письмо от Маши про билеты.")
+    r = handle_command("кеша что нового на почте", "voice")
+    assert r == "Одно письмо от Маши про билеты."
+    assert [c[:2] for c in fake_hub.calls] == [("mailru", "unread_summary")] and fake_hub.sent() == []
+    assert "СЕКРЕТНОЕ" not in (tmp_path / "kesha.log").read_text(encoding="utf-8")
+
+
+def test_news_without_model_falls_back_to_dry_summary(fake_hub):
+    fake_hub.responses[("telegram", "list_chats")] = "Мама: 2 непрочитанных"
+    r = handle_command("кеша непрочитанные в телеграме", "voice")
+    assert "Телеграм" in r and "Мама" in r
+    assert fake_hub.calls[0][:2] == ("telegram", "list_chats") and fake_hub.calls[0][2]["unread_only"] is True
+
+
+def test_news_whatsapp_and_all_at_once(fake_hub, fake_llm):
+    fake_hub.responses[("whatsapp", "wa_list_chats")] = "Папа: 1"
+    fake_hub.responses[("telegram", "list_chats")] = "Мама: 2"
+    fake_hub.responses[("mailru", "unread_summary")] = "писем нет"
+    handle_command("кеша что пишут в вотсапе", "voice")
+    assert fake_hub.calls[-1][:2] == ("whatsapp", "wa_list_chats")
+    fake_hub.calls.clear()
+    llm.mark_up() if hasattr(llm, "mark_up") else llm._avail.update(until=0.0)
+    fake_llm.say("Всего понемногу.")
+    assert handle_command("кеша что нового", "voice") == "Всего понемногу."
+    assert {c[0] for c in fake_hub.calls} == {"mailru", "telegram", "whatsapp"} and fake_hub.sent() == []
+
+
+def test_news_without_wake_word_reads_nothing(fake_hub):
+    assert handle_command("что нового на почте", "voice", ai=False) == ""
+    assert fake_hub.calls == []
+
+
+def test_whats_new_in_the_world_is_a_question_for_the_brain_not_the_inbox(fake_hub, fake_llm):
+    fake_llm.say("В мире спокойно.")
+    assert handle_command("кеша что нового в мире", "voice") == "В мире спокойно."
+    assert fake_hub.calls == []
+
+
+def test_mcp_package_missing_is_spoken(monkeypatch, fake_hub):
+    fake_hub.responses[("mailru", "unread_summary")] = McpError("нет пакета mcp, поставь: pip install \"mcp<2\"")
+    r = handle_command("кеша что нового на почте", "voice")
+    assert "нет пакета mcp" in r

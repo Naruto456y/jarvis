@@ -11,9 +11,9 @@ from pathlib import Path
 import numpy as np
 import sounddevice as sd
 
-from config import DATA_DIR
+from config import DATA_DIR, WAKE
 
-WAKE_DIR = DATA_DIR / "wake"
+WAKE_DIR = DATA_DIR / WAKE["data_dir"]
 MODEL_PATH = WAKE_DIR / "model.pt"
 RATE = 16000
 WINDOW = RATE           # окно 1 с

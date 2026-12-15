@@ -19,6 +19,7 @@ import threading
 import corrector
 from config import DATA_DIR
 from core import registry
+from dialog import Question
 
 # ---------- исправления ----------
 _TEACH = re.compile(
@@ -43,7 +44,7 @@ def teach_correction(text):
 def forget_correction(text):
     body = re.sub(r"\b(?:забудь|удали)\s+(?:исправление|правило)\b", " ", text).strip(" .:«»\"'")
     if not body:
-        return "Какое исправление забыть?"
+        return Question("Какое исправление забыть?")
     return f"Забыл про «{body}»." if corrector.forget(body) else f"Правила про «{body}» у меня нет."
 
 
@@ -103,7 +104,7 @@ def facts_for_prompt() -> str:
 def remember_fact(text):
     body = re.sub(r"^.*?запомни(?:,)?\s+(?:что|про меня|обо мне)\b[\s,:]*", "", text).strip(" .")
     if not body:
-        return "Что запомнить?"
+        return Question("Что запомнить?")
     if not _ABOUT_ME.search(body) and "про меня" not in text and "обо мне" not in text:
         return None                 # «запомни что купить молоко» — это заметка, не факт обо мне
     with _lock:
@@ -131,7 +132,7 @@ def forget_fact(text):
     stems = [w[:max(4, len(w) - 2)] for w in re.findall(r"[a-zа-яё0-9]+", body.lower())
              if len(w) > 3 and not _ABOUT_ME.fullmatch(w)]
     if not stems:
-        return "Что именно забыть?"
+        return Question("Что именно забыть?")
     with _lock:
         items = facts()
         keep = [i for i in items if not all(s in i.lower() for s in stems)]

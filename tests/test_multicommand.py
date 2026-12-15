@@ -79,7 +79,7 @@ def test_ai_fix_only_returns_commands(monkeypatch):
     monkeypatch.setattr(core, "ai_ask", lambda text, context="": "CMD: включи музыку")
     assert core.handle_command("вкл муззыку", ai=False) == "play_music"
     monkeypatch.setattr(core, "ai_ask", lambda text, context="": "Это просто разговор, а не команда.")
-    assert core.handle_command("ну и дела", ai=False) == ""         # свободный ответ без «Кеша» не озвучиваем
+    assert core.handle_command("сосед вчера купил новую табуретку", ai=False) == ""         # свободный ответ без «Кеша» не озвучиваем
 
 
 @pytest.mark.parametrize("text, other", [

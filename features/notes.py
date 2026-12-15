@@ -14,8 +14,11 @@ import threading
 import uuid
 from datetime import datetime
 
+import dialog
+import session
 from config import NOTES_FILE
-from core import registry
+from core import registry, current_source
+from dialog import Question
 
 
 class NotesStore:
@@ -104,16 +107,49 @@ def _kind_of(text):
 
 
 def _pick(items, text):
-    """Номер («задачу 2») или кусок текста («задачу молоко»)."""
-    m = re.search(r"\b(\d+)\b", text)
-    if m:
-        n = int(m.group(1))
-        return items[n - 1] if 1 <= n <= len(items) else None
+    """Порядковый или номер («вторую», «заметку 2», «последнюю») либо кусок текста («задачу молоко»)."""
+    idx = dialog.parse_index(text, len(items))
+    if idx is not None:
+        return items[idx]
     words = [w for w in text.split() if len(w) > 3]
     for item in items:
         if any(w[:5] in item["text"].lower() for w in words):
             return item
     return None
+
+
+# «удали первую заметку», «вычеркни вторую задачу»: порядковое внутри фразы
+
+def _ordinal_phrases(verbs):
+    out = []
+    for stem, (fem, neut) in (("перв", ("ую", "ое")), ("втор", ("ую", "ое")), ("трет", ("ью", "ье")),
+                              ("четвёрт", ("ую", "ое")), ("четверт", ("ую", "ое")),
+                              ("пят", ("ую", "ое")), ("последн", ("юю", "ее"))):
+        for v in verbs:
+            out += [f"{v} {stem}{fem} заметку", f"{v} {stem}{fem} задачу", f"{v} {stem}{neut} дело"]
+    return out
+
+
+def _store_actions(kind, items):
+    """Действия над последним показанным списком («удали вторую»)."""
+    def delete(i):
+        item = items[i]
+        return dialog.confirm(f"Удалить «{item['text']}»?", lambda: _remove(item))
+
+    def done(i):
+        return _finish(items[i], len(items))
+
+    return {"delete": delete, "done": done, "read": lambda i: items[i]["text"]}
+
+
+def _remove(item):
+    store.remove([item["id"]])
+    return f"Удалил: {item['text']}"
+
+
+def _finish(item, total):
+    store.update(item["id"], done=True)
+    return f"Отлично! «{item['text']}» выполнено. Осталось дел: {total - 1}."
 
 
 @registry.command(_TODO_ADD, "Добавить задачу", "Заметки", priority=8)
@@ -123,7 +159,7 @@ def add_todo(text):
         return r
     body = _strip(text, _TODO_ADD)
     if not body:
-        return "Какую задачу добавить?"
+        return Question("Какую задачу добавить?")
     store.add(body, "todo")
     return f"Добавил в список дел: {body}"
 
@@ -135,7 +171,7 @@ def add_note(text):
         return r
     body = _strip(text, _NOTE_ADD)
     if not body:
-        return "Что записать?"
+        return Question("Что записать?")
     store.add(body, "note")
     return f"Записал: {body}"
 
@@ -144,6 +180,8 @@ def add_note(text):
     ["мои заметки", "покажи заметки", "прочитай заметки", "какие заметки", "что в заметках",
      "список дел", "что в списке дел", "мои дела", "мои задачи", "какие задачи",
      "какие у меня дела", "что мне сделать", "что нужно сделать",
+     "что у меня на завтра по задачам", "что там у меня на завтра по задачам", "что там у меня по задачам", "что у меня по задачам", "какие у меня задачи",
+     "какие у меня задачи на завтра", "что у меня на сегодня по задачам", "что у меня по делам",
      "где заметка", "где заметки", "где мои заметки", "покажи заметку"],
     "Прочитать заметки/дела", "Заметки", priority=7,
 )
@@ -159,13 +197,17 @@ def list_notes(text):
     items = store.items(kind)
     if not items:
         return "Список дел пуст." if kind == "todo" else "Заметок нет."
+    session.get(current_source()).set_list(kind, [i["text"] for i in items], _store_actions(kind, items))
     head = "Дела" if kind == "todo" else "Заметки"
     return head + ":\n" + "\n".join(f"{n}. {i['text']}" for n, i in enumerate(items, 1))
 
 
+_DONE_VERBS = ["выполнил задачу", "выполнила задачу", "сделал задачу", "сделала задачу",
+               "задача выполнена", "отметь задачу", "вычеркни задачу", "вычеркни", "готово задача"]
+
+
 @registry.command(
-    ["выполнил задачу", "выполнила задачу", "сделал задачу", "сделала задачу",
-     "задача выполнена", "отметь задачу", "вычеркни задачу", "вычеркни", "готово задача"],
+    _DONE_VERBS + _ordinal_phrases(["выполни", "выполнил", "вычеркни", "сделал", "отметь"]),
     "Отметить задачу выполненной", "Заметки", priority=8,
 )
 def done_todo(text):
@@ -175,30 +217,36 @@ def done_todo(text):
     items = store.items("todo")
     if not items:
         return "Список дел пуст."
-    item = _pick(items, _strip(text, ["задачу", "задача", "выполнил", "выполнила",
-                                      "сделал", "сделала", "выполнена", "отметь", "вычеркни"]))
+    item = _pick(items, _strip(text, ["задачу", "задача", "задачи", "дело", "выполнил", "выполнила",
+                                      "выполни", "сделал", "сделала", "выполнена", "отметь", "вычеркни"]))
     if item is None:
-        return "Какую задачу? Скажи номер, например: «выполнил задачу 1»."
-    store.update(item["id"], done=True)
-    left = len(items) - 1
-    return f"Отлично! «{item['text']}» выполнено. Осталось дел: {left}."
+        return dialog.choose("Какую задачу отметить?", [i["text"] for i in items],
+                             lambda i: _finish(items[i], len(items)), one="Отметить выполненной")
+    return _finish(item, len(items))
 
 
 @registry.command(
     ["удали заметку", "удали задачу", "очисти заметки", "удали все заметки",
-     "очисти список дел", "удали все задачи", "удали все дела"],
+     "очисти список дел", "удали все задачи", "удали все дела"] + _ordinal_phrases(["удали"]),
     "Удалить заметку/задачу", "Заметки", priority=8,
 )
 def delete_notes(text):
-    kind = "todo" if re.search(r"\b(задач\w*|дел|дела)\b", text) else "note"
+    kind = "todo" if re.search(r"\b(задач\w*|дел|дела|дело)\b", text) else "note"
+    if kind == "todo" and not re.search(r"\b(очисти|все)\b", text):
+        from features import ticktick
+        if (r := ticktick.try_delete(text)):
+            return r
     items = store.items(kind, include_done=True)
     if not items:
         return "Список дел пуст." if kind == "todo" else "Заметок нет."
     if "очисти" in text or "все" in text.split():
         store.remove([i["id"] for i in items])
         return "Список дел очищен." if kind == "todo" else "Все заметки удалены."
-    item = _pick(store.items(kind), _strip(text, ["удали", "заметку", "задачу"]))
+    live = store.items(kind)
+    item = _pick(live, _strip(text, ["удали", "заметку", "задачу", "дело"]))
     if item is None:
-        return "Какую? Скажи номер, например: «удали заметку 1»."
-    store.remove([item["id"]])
-    return f"Удалил: {item['text']}"
+        what = "задачу" if kind == "todo" else "заметку"
+        return dialog.choose(f"Какую {what} удалить?", [i["text"] for i in live],
+                             lambda i: dialog.confirm(f"Удалить «{live[i]['text']}»?", lambda: _remove(live[i])),
+                             one="Удалить", confirmed=lambda i: _remove(live[i])) or ("Список дел пуст." if kind == "todo" else "Заметок нет.")
+    return _remove(item)

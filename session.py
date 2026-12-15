@@ -9,7 +9,7 @@ import threading
 import time
 from collections import deque
 
-from config import SESSION_STEPS, SESSION_TTL
+from config import SESSION_STEPS, SESSION_TTL, LIST_TTL, FOLLOWUP_SEC
 
 # «а в питере», «и во владивостоке», «а про собак», «а 30» — только такие формы,
 # чтобы не перехватывать обычные вопросы вроде «а ты кто?».
@@ -27,14 +27,55 @@ class Session:
     def __init__(self):
         self._lock = threading.Lock()
         self._entries = deque(maxlen=SESSION_STEPS)
+        self._list = None            # последний показанный список (дела, заметки, письма)
+        self._brain_until = 0.0      # до какого момента короткий вопрос вдогонку идёт нейросети
+        self.last_brain_text = ""    # вопрос, на который нейросеть отвечала в последний раз
 
-    def remember(self, text: str, response: str, followup: "str | None" = None):
-        """followup — шаблон вида «погода в {arg}», если команду можно уточнить."""
+    def remember(self, text: str, response: str, followup: "str | None" = None,
+                 private: bool = False):
+        """followup — шаблон вида «погода в {arg}», если команду можно уточнить.
+        private — в ответе личное (почта, мессенджеры, TickTick): облачной нейросети не уходит."""
         with self._lock:
             self._entries.append({
-                "text": text, "response": response,
+                "text": text, "response": response, "private": private,
                 "followup": followup, "ts": time.monotonic(),
             })
+
+    # ---------- последний список («удали вторую») ----------
+    def set_list(self, kind: str, items, actions: dict):
+        """items - тексты пунктов; actions - {"delete": fn(i), "done": fn(i), "read": fn(i)}."""
+        with self._lock:
+            self._list = {"kind": kind, "items": list(items), "actions": dict(actions),
+                          "ts": time.monotonic()}
+
+    def last_list(self):
+        with self._lock:
+            if self._list and time.monotonic() - self._list["ts"] <= LIST_TTL:
+                return self._list
+        return None
+
+    def clear_list(self):
+        with self._lock:
+            self._list = None
+
+    # ---------- продолжение разговора с нейросетью ----------
+    def open_followup(self, text: str):
+        with self._lock:
+            self._brain_until = time.monotonic() + FOLLOWUP_SEC
+            self.last_brain_text = text
+
+    def followup_open(self) -> bool:
+        with self._lock:
+            return time.monotonic() < self._brain_until
+
+    def close_followup(self):
+        with self._lock:
+            self._brain_until = 0.0
+
+    def history(self, limit: int = 6, cloud: bool = False) -> list:
+        """Последние реплики как [(пользователь, Кеша)]. cloud=True - без личного."""
+        return [(e["text"], e["response"]) for e in self.recent()
+                if not (cloud and e.get("private"))][-limit:]
 
     def recent(self) -> list:
         now = time.monotonic()
@@ -53,11 +94,11 @@ class Session:
         return None
 
     def context(self) -> str:
-        """Последние реплики текстом — для подсказки GigaChat."""
+        """Последние реплики текстом для подсказки GigaChat (облако): личное не включаем."""
         lines = []
-        for e in self.recent():
-            lines.append(f"Пользователь: {e['text']}")
-            lines.append(f"Кеша: {e['response']}")
+        for text, response in self.history(cloud=True):
+            lines.append(f"Пользователь: {text}")
+            lines.append(f"Кеша: {response}")
         return "\n".join(lines)
 
     def clear(self):

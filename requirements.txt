@@ -45,3 +45,8 @@ pyttsx3==2.99               # офлайн-голос Windows (запасной)
 icalendar==7.3.0            # календарь: ICS Google/Яндекс
 recurring-ical-events==3.8.2
 mutagen==1.48.1             # точная длительность mp3
+mcp<2                       # клиент MCP (почта, Telegram, WhatsApp, TickTick)
+ddgs                        # поиск в интернете для нейросети
+beautifulsoup4              # текст страниц для поиска
+httpx                       # загрузка страниц и MCP
+keyring                     # токены MCP в хранилище Windows

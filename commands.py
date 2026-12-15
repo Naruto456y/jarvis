@@ -14,6 +14,7 @@ import klog
 import persona
 import security
 from core import registry, current_source, current_woke, ask_yes_no, gig_chat
+from dialog import Question
 
 import os
 import re
@@ -146,12 +147,15 @@ _WEB_WORDS = ["найди в интернете", "поищи в интерне�
 _MUSIC_WORDS = ["включи музыку", "поставь музыку", "запусти музыку", "давай музыку",
                 "сыграй музыку", "включи песню", "поставь песню", "сыграй песню",
                 "включи трек", "поставь трек", "включи музон", "поставь музон",
-                "послушаем музыку",
+                "послушаем музыку", "включи что-нибудь повеселее", "включи что-нибудь веселое",
+                "включи что-нибудь послушать", "поставь что-нибудь для настроения",
+                "включи что-нибудь для настроения", "что-нибудь для настроения", "включи что-нибудь пободрее", "поставь что-нибудь повеселее",
                 "музыка", "музон", "музло", "трек", "песня"]
 _OPEN_WORDS = ["открой приложение", "открой программу", "запусти приложение",
                "запусти программу", "открой", "запусти"]
 _CLOSE_WORDS = ["закрой приложение", "закрой программу", "закрыть программу",
-                "завершить программу", "закрой", "закрыть"]
+                "завершить программу", "прикрой-ка", "прикрой ка", "закрой-ка", "закрой ка", "прикрой",
+                "закрой", "закрыть"]
 _DRAW_WORDS = ["нарисуй", "покажи картинку", "покажи картинки", "покажи изображение",
                "покажи фото", "найди картинку", "найди картинки", "найди изображение",
                "найди фото", "как выглядит", "изображение", "картинку", "картинки"]
@@ -420,12 +424,20 @@ def minimize_window(text):
     return "Свернул."
 
 
+_CLOSE_WINDOW_WORDS = ["закрой окно", "закрой это окно", "закрыть окно", "закрой текущее окно",
+                       "закрой активное окно", "закрой это"]
+
+
 @registry.command(
-    ["закрой окно", "закрой это окно", "закрыть окно", "закрой текущее окно",
-     "закрой активное окно", "закрой это"],
+    _CLOSE_WINDOW_WORDS,
     "Закрыть окно", "Система", priority=5, risky=True,
 )
 def close_window(text):
+    # «закрой окно обсидиана»: названа программа - закрываем её, а не окно, которое сейчас активно
+    named = _extract_query(text, _CLOSE_WINDOW_WORDS + ["окно", "окна", "окне", "закрой", "закрыть",
+                                                       "пожалуйста", "ка"])
+    if named and named not in ("это", "текущее", "активное"):
+        return close_app(f"закрой {named}")
     keyboard.send("alt+f4")
     return _r(OK_RESPONSES)
 
@@ -501,7 +513,7 @@ def open_settings(text):
 @registry.command(
     ["громче", "увеличь громкость", "прибавь громкость", "погромче", "добавь громкость",
      "добавь звук", "прибавь звук", "повысь громкость", "звук погромче",
-     "слишком тихо", "не слышно", "ничего не слышно"],
+     "слишком тихо", "не слышно", "ничего не слышно", "прибавь а то не слышно"],
     "Громкость +", "Медиа", priority=5,
 )
 def volume_up(text):
@@ -513,7 +525,7 @@ def volume_up(text):
 @registry.command(
     ["тише", "уменьши громкость", "сбавь громкость", "потише", "убавь громкость",
      "убавь звук", "понизь громкость", "уменьши звук", "слишком громко",
-     "очень громко", "не так громко"],
+     "очень громко", "не так громко", "убавь а то уши болят", "уши болят", "убавь а то громко"],
     "Громкость −", "Медиа", priority=5,
 )
 def volume_down(text):
@@ -647,7 +659,7 @@ def type_text(text):
             return f"Не буду это печатать: {why}."
         keyboard.write(t)
         return f"Напечатал: {t}"
-    return "Что напечатать?"
+    return Question("Что напечатать?")
 
 
 # «нажми энтер», «нажми контрол плюс ц»: GigaAM пишет клавиши по-русски, а то и вперемешку («эntr»)
@@ -688,7 +700,8 @@ def key_combo(spoken):
     t = spoken.lower()
     for name in ("пейдж ап", "пейдж даун"):
         t = t.replace(name, name.replace(" ", "_"))
-    words = [w for w in re.split(r"[\s+]+", t) if w and w not in ("плюс", "стрелка", "стрелку", "клавишу", "и")]
+    words = [w for w in re.split(r"[\s+]+", t) if w and w not in (
+        "плюс", "стрелка", "стрелку", "стрелочка", "стрелочку", "стрелочки", "клавишу", "и")]
     return "+".join(_one_key(w.replace("_", " ")) for w in words)
 
 
@@ -729,7 +742,7 @@ def press_key(text):
             return f"Нажал {key}"
         except Exception as e:
             return f"Не удалось нажать {key}: {e}"
-    return "Какую клавишу?"
+    return Question("Какую клавишу?")
 
 
 # ============================================================
@@ -743,7 +756,7 @@ def press_key(text):
 def search_youtube(text):
     query = _extract_query(text, _YT_WORDS)
     if not query:
-        return "Что искать?"
+        return Question("Что искать?")
     try:
         from youtube_search import YoutubeSearch
         results = YoutubeSearch(query, max_results=1).to_dict()
@@ -762,12 +775,12 @@ def search_youtube(text):
 def search_web(text):
     query = _extract_query(text, _WEB_WORDS)
     if not query:
-        return "Что искать?"
+        return Question("Что искать?")
     webbrowser.open(f"https://yandex.ru/search/?text={quote(query)}")
     from features import web
     web.remember_search(query)
-    ask_yes_no(lambda: web.open_first(query))
-    return f"{_r(SEARCH_RESPONSES)} Открыть первую ссылку?"
+    return Question(f"{_r(SEARCH_RESPONSES)} Открыть первую ссылку?", kind="yes_no",
+                    on_answer=lambda _yes: web.open_first(query))
 
 
 @registry.command(
@@ -985,7 +998,7 @@ def open_translator(text):
 
 @registry.command(
     ["дипси", "deepseek", "чат gpt", "дипсик", "дипсек", "deep seek", "чат гпт",
-     "чатгпт", "chatgpt", "нейросеть", "открой нейросеть"],
+     "чатгпт", "chatgpt", "открой нейросеть"],
     "Открыть DeepSeek", "Интернет", priority=5,
 )
 def open_deepseek(text):
@@ -1010,7 +1023,8 @@ def open_yandex_games(text):
 @registry.command(
     ["дз", "дзе", "дезе", "домашнее задание", "домашка", "домашку", "домашнее", "что задали",
      "что задано", "что по дз", "открой дз", "покажи дз", "дз на завтра",
-     "что на дом", "задания на дом"],
+     "что на дом", "задания на дом", "что там по урокам", "что по урокам на завтра", "мне на завтра что-нибудь делать надо",
+     "что мне делать на завтра", "что мне на завтра делать", "что на завтра делать"],
     "ДЗ", "Учёба",
 )
 def school_homework(text):
@@ -1203,7 +1217,7 @@ def open_app(text):
 
     app = _extract_query(text, _OPEN_WORDS)
     if not app:
-        return "Что открыть?"
+        return Question("Что открыть?")
     why = security.check_app(app)
     if why:
         klog.phrase("BLOCKED", current_source(), text, why)
@@ -1247,9 +1261,9 @@ def open_app(text):
         if site:
             webbrowser.open(site[1])
             return f"Открываю {site[0]}"
+        # с «Кеша» пусть решает нейросеть (мозг): вдруг это просьба своими словами
         import core
-        fb = core._gigachat_fallback(text, "voice")
-        return fb[1] if fb else f"Не нашёл приложение «{app}»"
+        return None if current_woke() and core.ai_ready() else f"Не нашёл приложение «{app}»"
     why = security.check_app(name)
     if why:
         klog.phrase("BLOCKED", current_source(), text, why)
@@ -1269,6 +1283,8 @@ _SITES = {
     "Кинопоиск": ("https://www.kinopoisk.ru", ["кинопоиск", "kinopoisk"]),
     "Twitch": ("https://www.twitch.tv", ["twitch", "твич"]),
     "Яндекс Карты": ("https://yandex.ru/maps", ["карты", "яндекс карты"]),
+    "TikTok": ("https://www.tiktok.com", ["тикток", "тик ток", "tiktok"]),
+    "MAX": ("https://web.max.ru", ["макс", "max"]),
 }
 
 
@@ -1307,12 +1323,46 @@ def _closest_app(name, cutoff=0.6):
 def close_app(text):
     app = _extract_query(text, _CLOSE_WORDS)
     if not app:
-        return "Что закрыть?"
+        return Question("Что закрыть?")
+    why = security.check_app(app)
+    if why:
+        klog.phrase("BLOCKED", current_source(), text, why)
+        return f"Не буду закрывать: {why}."
+    hit = app_index.find(app)                   # «обсидиана» -> obsidian -> Obsidian.exe
+    if hit:
+        exe = Path(hit[1]).name if str(hit[1]).lower().endswith(".exe") else hit[0] + ".exe"
+        if _close_exe_windows(exe):
+            return f"Закрываю {hit[0]}"
     try:
         AppOpener.close(app, match_closest=True)
         return f"Закрываю {app}"
     except Exception:
         return f"Не удалось закрыть {app}"
+
+
+def _close_exe_windows(exe: str) -> int:
+    """Мягко закрыть (WM_CLOSE) окна процесса exe. -> сколько окон закрыли. Активное окно не трогаем."""
+    import ctypes
+    from ctypes import wintypes
+    import psutil
+    user32 = ctypes.windll.user32
+    target, closed = exe.lower(), []
+
+    def visit(hwnd, _):
+        if not user32.IsWindowVisible(hwnd) or not user32.GetWindowTextLengthW(hwnd):
+            return True
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        try:
+            if psutil.Process(pid.value).name().lower() == target:
+                user32.PostMessageW(hwnd, 0x0010, 0, 0)      # WM_CLOSE
+                closed.append(hwnd)
+        except Exception:
+            pass
+        return True
+
+    user32.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)(visit), 0)
+    return len(closed)
 
 
 # ============================================================
@@ -1687,36 +1737,12 @@ _CLAUDE_WORDS = ["спроси клода", "спроси клод", "спрос
     "Специальные", priority=100,     # первым: выше «спроси» (ask_ai, 40) и всех остальных
 )
 def ask_claude(text):
-    """Вопрос Claude через `claude -p` (подписка, не API-ключ). Ответ короткий — его озвучивают."""
-    import shutil
-    import subprocess
-    import tempfile
-    query = _extract_query(text, _CLAUDE_WORDS + ["клод", "клауд", "claude", "cloud", "у"])
+    """Вопрос Клоду (Claude Sonnet, `claude -p`, подписка): без инструментов, ответ короткий."""
+    from features import claude_agent
+    query = _extract_query(text, _CLAUDE_WORDS + ["клод", "клауд", "claude", "cloud"])
     if not query:
-        return "Что спросить у Клода?"
-    exe = shutil.which("claude")
-    if not exe:
-        return "Не нашёл Claude Code на компьютере"
-    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}   # иначе спишутся токены API
-    try:
-        r = subprocess.run(
-            [exe, "-p", query, "--model", "haiku", "--tools", "",
-             "--append-system-prompt",
-             "Ты отвечаешь голосовому помощнику. По-русски, без markdown, списков и эмодзи, "
-             "не длиннее двух коротких предложений."],
-            capture_output=True, text=True, encoding="utf-8", timeout=90,
-            cwd=tempfile.gettempdir(), env=env,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except subprocess.TimeoutExpired:
-        return "Клод долго думает, попробуй ещё раз"
-    except Exception as e:
-        print(f"[ask_claude] {e}")
-        return "Не получилось спросить Клода"
-    ans = (r.stdout or "").strip()
-    if r.returncode != 0 or not ans:
-        print(f"[ask_claude] код {r.returncode}: {(r.stderr or '')[:200]}")
-        return "Клод не ответил"
-    return ans
+        return Question("Что спросить у Клода?")
+    return claude_agent.ask(query)
 
 
 @registry.command(
@@ -2022,7 +2048,7 @@ def _clean_translation(ans):
 def translate_en(text):
     query = _extract_query(text, _TR_EN)
     if not query:
-        return "Что перевести?"
+        return Question("Что перевести?")
     if GIGACHAT_AVAILABLE and _gig is not None:
         try:
             ans = _clean_translation(gig_chat(_gig, _tr_prompt("английский", query)))
@@ -2040,7 +2066,7 @@ def translate_en(text):
 def translate_ru(text):
     query = _extract_query(text, _TR_RU)
     if not query:
-        return "Что перевести?"
+        return Question("Что перевести?")
     if GIGACHAT_AVAILABLE and _gig is not None:
         try:
             ans = _clean_translation(gig_chat(_gig, _tr_prompt("русский", query)))
@@ -2069,7 +2095,7 @@ def translate_free(text):
         return None                   # «как будет погода» — не перевод
     query = " ".join(_TR_FILLER.sub(" ", text).split()).strip(" ,.?!«»\"")
     if not query:
-        return "Что перевести?"
+        return Question("Что перевести?")
     to_ru = "русск" in text or ("англ" not in text and re.search(r"[a-z]", query))
     return translate_ru(f"переведи на русский {query}") if to_ru else \
         translate_en(f"переведи на английский {query}")
@@ -2082,7 +2108,7 @@ def translate_free(text):
 def draw(text):
     query = _extract_query(text, _DRAW_WORDS)
     if not query:
-        return "Что нарисовать?"
+        return Question("Что нарисовать?")
     webbrowser.open(f"https://yandex.ru/images/search?text={quote(query)}")
     return "Ищу изображения"
 

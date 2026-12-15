@@ -97,3 +97,13 @@
   resize();
   requestAnimationFrame(draw);
 })();
+
+/* JARVIS: состояние реактора -> body[data-state], от него зависит ритм заголовка (naru.css) */
+(function () {
+  const orig = window.onState;
+  if (typeof orig !== 'function') return;
+  window.onState = function (state) {
+    document.body.dataset.state = state === 'WAKE' ? 'LISTENING' : state;
+    return orig.apply(this, arguments);
+  };
+})();

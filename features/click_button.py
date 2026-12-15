@@ -11,6 +11,7 @@ import re
 import threading
 
 from core import registry
+from dialog import Question
 
 CLICKABLE = ("Button", "SplitButton", "MenuItem", "Hyperlink", "TabItem", "ListItem",
              "CheckBox", "RadioButton", "TreeItem")
@@ -193,5 +194,5 @@ WORDS = ["кликни по кнопке", "кликни на кнопку", "к
 def click_button(text):
     target = _extract(text, WORDS)
     if not target:
-        return "Какую кнопку нажать?"
+        return Question("Какую кнопку нажать?")
     return click_by_name(target)[1]

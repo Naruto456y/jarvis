@@ -154,6 +154,8 @@ def find(norm: str, commands):
     """norm — нормализованная фраза. -> IntentHit или None."""
     import numpy as np
 
+    if not commands:         # пустой реестр: индекс строить не из чего (np.concatenate([]) выключил бы классификатор насовсем)
+        return None
     if (not norm or len(norm.split()) > MAX_WORDS or norm.split()[0] in STATEMENT_START
             or not available()):
         return None

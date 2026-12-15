@@ -18,7 +18,7 @@ class KeshaWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(DESKTOP_TITLE)
         self.resize(DESKTOP_WIDTH, DESKTOP_HEIGHT)
-        ico = Path(ICON_PATH).with_name("Kesha.ico")         # .ico чётче на панели задач
+        ico = Path(ICON_PATH).with_name("Jarvis.ico")         # .ico чётче на панели задач
         icon = str(ico) if ico.exists() else ICON_PATH
         if os.path.exists(icon):
             try: self.setWindowIcon(QIcon(icon))

@@ -24,9 +24,31 @@ _PUNCT = re.compile(r"[^\w\s-]+", re.UNICODE)
 _LONE_HYPHEN = re.compile(r"(?<!\w)-|-(?!\w)")
 
 
+# e2e-модель пишет знаки: «Сколько будет 2+2?», «$100 в рублях», «70%». Со снятой пунктуацией
+# оставалось «сколько будет 2 2» и «100 в рублях», поэтому сначала возвращаем знаки словами.
+_NUM = r"\d+(?:[.,]\d+)?"
+_MONEY = {"$": "долларов", "€": "евро", "₽": "рублей"}
+_MATH = re.compile(r"сколько будет|посчитай|вычисли|сосчитай|подсчитай")
+
+
+def signs_to_words(text):
+    """«2+2» -> «2 плюс 2», «$100» -> «100 долларов», «70%» -> «70 процентов». Вход — в нижнем регистре."""
+    text = re.sub(r"(?<![\d.,])\d{1,3}(?: \d{3})+(?!\d)", lambda m: m.group(0).replace(" ", ""), text)   # 1 000 -> 1000
+    for sign, word in _MONEY.items():
+        text = re.sub(rf"{re.escape(sign)}\s*({_NUM})", rf" \1 {word} ", text)
+        text = re.sub(rf"({_NUM})\s*{re.escape(sign)}", rf"\1 {word} ", text)
+    text = re.sub(r"(?<=\d)\s*%", " процентов ", text)
+    text = re.sub(r"(?<=\d)\s*\+\s*(?=\d)", " плюс ", text)
+    if _MATH.search(text):                       # «24-11», «5/6» вне счёта — дата или диапазон
+        text = re.sub(r"(?<=\d)\s*[-−–—]\s*(?=\d)", " минус ", text)
+        text = re.sub(r"(?<=\d)\s*[*×·]\s*(?=\d)", " умножить на ", text)
+        text = re.sub(r"(?<=\d)\s*[/÷:]\s*(?=\d)", " разделить на ", text)
+    return text
+
+
 def normalize(text):
     """Нижний регистр, без пунктуации — под паттерны commands.py."""
-    text = _PUNCT.sub(" ", (text or "").lower())
+    text = _PUNCT.sub(" ", signs_to_words((text or "").lower()))
     text = _LONE_HYPHEN.sub(" ", text)
     return re.sub(r"\s+", " ", text).strip()
 

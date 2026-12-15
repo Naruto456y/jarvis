@@ -19,7 +19,7 @@ from win32com.shell import shell, shellcon
 
 ROOT = Path(__file__).resolve().parent.parent
 EXE = ROOT / "Kesha.exe"
-ICON = ROOT / "Media" / "Kesha.ico"
+ICON = ROOT / "Media" / "Jarvis.ico"
 NAME = "Кеша.lnk"
 APP_ID = re.search(r'APP_ID = "([^"]+)"', (ROOT / "main.py").read_text(encoding="utf-8")).group(1)
 

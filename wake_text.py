@@ -1,5 +1,6 @@
 """
-Слово «Кеша» в распознанном тексте — по целым словам, а не подстрокой.
+Слово-активатор («Джарвис» или «Кеша», профиль config.WAKE) в распознанном тексте —
+по целым словам, а не подстрокой. Примеры ниже — про «Кешу».
 
 Раньше «кеш» искался подстрокой: «очисти кэш браузера» будил Кешу и превращался
 в «очисти браузера», «кешбэк» — в «бэк», а «Кеша» с большой буквы (STT с пунктуацией) не находилась.
@@ -11,13 +12,13 @@
 """
 import re
 
-from config import WAKE_WORDS, WAKE_ALIASES
+from config import WAKE, WAKE_WORDS, WAKE_ALIASES
 
 _WORD = re.compile(r"[A-Za-zА-Яа-яЁё]+(?:-[A-Za-zА-Яа-яЁё]+)*")
 FILLERS = {"ну", "эй", "слушай", "привет", "алло", "а", "о", "хей", "так", "окей", "ок"}
-FORMS = {"кеша", "кеши", "кеше", "кешу", "кешей", "кешенька", "кешка", "кешечка"}
-# на 1 букву от «кеша», но это другие слова — их не считаем
-NOT_WAKE = {"леша", "наша", "ваша", "каши", "кеды", "кета"}
+FORMS = set(WAKE["forms"])
+# на 1 букву от слова-активатора, но это другие слова — их не считаем
+NOT_WAKE = set(WAKE["not_wake"])
 
 _STRONG = {w for w in WAKE_WORDS if len(w) >= 4} | FORMS
 _WEAK = {w for w in WAKE_WORDS if len(w) < 4} | set(WAKE_ALIASES)
@@ -41,8 +42,14 @@ def _one_edit(a, b):
     return a[i:] == b[i + 1:]
 
 
+# слова, с которыми сравниваем нечётко (в профиле «both» их два)
+_LIKES = [WAKE] + ([WAKE["also"]] if "also" in WAKE else [])
+
+
 def _like_kesha(w):
-    return 3 <= len(w) <= 6 and w not in NOT_WAKE and w[0] in "кгхб" and _one_edit(w, "кеша")
+    return w not in NOT_WAKE and any(
+        p["like_len"][0] <= len(w) <= p["like_len"][1] and w[0] in p["like_first"] and _one_edit(w, p["like"])
+        for p in _LIKES)
 
 
 def find_wake(text, strong_only=False):
@@ -87,8 +94,8 @@ def from_last_wake(text) -> str:
     return text[spans[-1][0]:] if spans else ""
 
 
-# имена, которые на 2 буквы от «кеша» — их не принимаем даже при уверенной акустике
-_NAMES = {"леша", "даша", "паша", "маша", "яша", "миша", "саша", "наташа", "гоша", "лиза", "кира", "кишка", "каши"}
+# слова на 2 буквы от активатора — их не принимаем даже при уверенной акустике
+_NAMES = set(WAKE["near_skip"])
 
 
 def _edits(a, b):
@@ -105,7 +112,9 @@ def near_kesha(text) -> bool:
     """Мягкая проверка для второй ступени wake word: короткая фраза, первое слово
     на 2 буквы от «кеша» («тише», «меше» — так GigaAM слышит быстрое «Кеша»)."""
     words = [_norm(m.group(0)) for m in _WORD.finditer(text or "")]
-    return 0 < len(words) <= 2 and words[0] not in _NAMES and 3 <= len(words[0]) <= 6         and _edits(words[0], "кеша") <= 2
+    return 0 < len(words) <= 2 and words[0] not in _NAMES and any(
+        p["like_len"][0] <= len(words[0]) <= p["like_len"][1] and _edits(words[0], p["like"]) <= 2
+        for p in _LIKES)
 
 
 # «Алиса, включи музыку» — это колонке, а не Кеше: такую фразу Кеша не выполняет
@@ -119,3 +128,27 @@ def addressed_to_other(text) -> bool:
         if w not in FILLERS:
             return w in OTHER_ASSISTANTS
     return False
+
+
+def trusted_bare(text, peak) -> bool:
+    """Детектор уверен и сказано одно-два слова: это слово-активатор, даже если GigaAM ослышался."""
+    trust = WAKE["trust_peak"]
+    words = [_norm(w) for w in _WORD.findall(text or "")]
+    joined = "".join(words)          # «а вишь» — тоже ослышка
+    return (bool(trust) and peak >= trust and 0 < len(words) <= 2 and len(joined) >= 4
+            and min(_edits(w, WAKE["like"]) for w in words + [joined]) <= 4)
+
+
+def drop_misheard(text, heard="") -> str:
+    """Запись началась со слова-активатора, а в тексте оно искажено («сервис открой браузер»):
+    убрать первое слово, чтобы оно не стало командой. heard — что услышала проверка."""
+    words = list(_WORD.finditer(text or ""))
+    if not WAKE["trust_peak"] or not words:
+        return text
+    if _norm(text) == _norm(heard) and len(words) <= 2:
+        return ""
+    first = _norm(words[0].group(0))
+    said = _WORD.search(heard or "")
+    if _edits(first, WAKE["like"]) <= 3 or (said and len(first) > 2 and _edits(first, _norm(said.group(0))) <= 1):
+        return text[words[0].end():].lstrip(" ,.!?:;-")
+    return text

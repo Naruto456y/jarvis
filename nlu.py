@@ -49,6 +49,7 @@ SYNONYMS = {
     "компьютер": "комп пк ноут ноутбук компьютера",
     "свет":     "освещение",
     "громкость": "звук",
+    "что-нибудь": "че-нибудь чето-нибудь ченить чего-нибудь",
 }
 
 _SYN_MAP = {
@@ -82,18 +83,84 @@ _LATIN = re.compile(r"[a-z]")
 _CYRILLIC = re.compile(r"[а-яё]")
 
 
+# Подмены букв не хватает, когда GigaAM пишет одни звуки по-русски, другие по-английски: «юuтуb»
+# превращалось в «yutyb». Такие слова сравниваем по звучанию с названиями, которые Кеша знает.
+_SOUND = {"а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "o", "ж": "j", "з": "s", "и": "i",
+          "й": "i", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t",
+          "у": "u", "ф": "f", "х": "h", "ц": "s", "ч": "c", "ш": "c", "щ": "c", "ы": "i", "э": "e", "ю": "u",
+          "я": "a", "ъ": "", "ь": "", "w": "v", "z": "s", "q": "k", "y": "i", "x": "ks"}
+_KNOWN = {"youtube": ("ютуб", "youtube", "ютюб", "yotube"), "ватсап": ("ватсап", "whatsapp"), "telegram": ("телеграм", "telegram"),
+          "браузер": ("браузер", "browser"), "блютуз": ("блютуз", "bluetooth"), "селфи": ("селфи", "selfie"),
+          "клод": ("клод", "claude", "cloud"), "айфон": ("айфон", "iphone"),
+          "обсидиан": ("обсидиан", "obsidian"), "дискорд": ("дискорд", "discord"), "стоп": ("стоп", "stop"),
+          "окей": ("окей", "okay"), "скриншот": ("скриншот", "screenshot"), "хаус": ("хаус", "house"),
+          "доту": ("доту", "dotu"), "блендер": ("блендер", "blender"), "роблокс": ("роблокс", "roblox"),
+          "энтер": ("энтер", "enter", "entr"), "пауза": ("пауза", "pausa")}
+# эти слова GigaAM пишет и целиком латиницей с ошибкой: «выключи bluetoot», «pausa»
+_LATIN_TOO = {"блютуз", "пауза"}
+
+
+def sound_key(word: str) -> str:
+    """Как слово звучит, без разницы, какими буквами записано: «юouтub», «ютуб», «youtube» -> «utub»."""
+    w = re.sub(r"оo|oо", "o", word.lower())                     # одна «о», записанная дважды: «доoту»
+    w = re.sub(r"(?<=[a-zа-я])[eе]$", "", w)                   # немая e: youtube, selfie
+    w = w.replace("ck", "k").replace("sh", "c").replace("ch", "c").replace("ph", "f").replace("th", "s")
+    w = "".join(_SOUND.get(ch, "k" if ch == "c" and not w.startswith("c", i + 1) else ch) for i, ch in enumerate(w))
+    w = re.sub(r"vh", "v", w)                                   # whatsapp
+    w = re.sub(r"^i(?=[ou])", "", w)                            # you- = ю
+    w = re.sub(r"ou|au|oo|uo", "u", w)
+    return re.sub(r"(.)\1+", r"\1", w)
+
+
+_KNOWN_KEYS = {sound_key(w): name for name, words in _KNOWN.items() for w in words}
+
+
+def _known_by_sound(word: str):
+    """Название, которое так звучит. Первый звук микрофон иногда съедает («туb»)."""
+    key = sound_key(word)
+    if key in _KNOWN_KEYS:
+        return _KNOWN_KEYS[key]
+    for k, name in _KNOWN_KEYS.items():
+        if len(key) >= 3 and k[1:] == key:
+            return name
+    return next((name for k, name in _KNOWN_KEYS.items()
+                 if len(k) >= 6 and len(k) == len(key) and sum(a != b for a, b in zip(k, key)) == 1), None)
+
+
 def fix_mixed_script(text: str) -> str:
-    """В слове есть и латиница, и кириллица -> приводим к алфавиту, которого больше:
-    «youтube» -> «youtube», «музыкy» -> «музыку». Чистые слова не трогаем."""
+    """В слове есть и латиница, и кириллица -> название, которое так звучит («юuтуb» -> «youtube»),
+    а если такого нет — приводим к алфавиту, которого больше: «музыкy» -> «музыку». Чистые слова не трогаем."""
     def fix(m):
         low = m.group(0).lower()
         lat, cyr = len(_LATIN.findall(low)), len(_CYRILLIC.findall(low))
+        if lat and not cyr and len(low) >= 5:
+            name = _known_by_sound(low)
+            return name if name in _LATIN_TOO else m.group(0)
         if not (lat and cyr):
             return m.group(0)
+        known = _known_by_sound(low)
+        if known:
+            return known
         if cyr > lat and all(ch in "abekmhopctyx" for ch in _LATIN.findall(low)):
             return low.translate(_TO_CYR)
         return low.translate(_LOOKALIKE)
-    return re.sub(r"[A-Za-zА-Яа-яЁё]+", fix, text)
+    text = re.sub(r"[A-Za-zА-Яа-яЁё]+", fix, text)
+    for rx, name in _MISHEARD:
+        text = rx.sub(name, text)
+    return text
+
+
+# Названия из двух слов, которые GigaAM склеивает или путает (голос хозяина, tools/voice_bench.py)
+_MISHEARD = [
+    (re.compile(r"(?<!\w)(?:клод|клот|клад|код|кд)[\s-]?(?:код|кот)(?!\w)", re.I), "клод код"),
+    (re.compile(r"(?<!\w)к?кино поиск(?!\w)", re.I), "кинопоиск"),
+    (re.compile(r"(?<!\w)(?<=открой )(?:skott?|скотт?)(?!\w)", re.I), "vs код"),
+    # съеденные концы слов; «закрыв вкладку» иначе открывало закрытую вкладку — ровно наоборот
+    (re.compile(r"^закрыв(?= вкладк)", re.I), "закрой"),
+    (re.compile(r"(?<=нажми )нтер(?!\w)", re.I), "энтер"),
+    (re.compile(r"(?<=\d )мину(?= \d)", re.I), "минус"),
+    (re.compile(r"(?<!\w)не беспоко[йи](?!\w)", re.I), "не беспокоить"),
+]
 
 
 def apply_synonyms(norm_text: str) -> str:

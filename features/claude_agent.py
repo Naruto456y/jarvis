@@ -1,14 +1,15 @@
 """
-Клод для Кеши: задачи на компьютере, для которых у Кеши нет готовой команды
-(«WhatsApp на передний план»). GigaChat отвечает «ACT: <задача>» — задача уходит
-в фоновый `claude -p` (Haiku, effort low), Кеша сразу говорит «Сейчас сделаю»,
-а когда Клод закончит — озвучивает итог.
+«Скажи Клоду …»: задачи на компьютере и вопросы Клоду (Claude Sonnet через `claude -p`).
 
-Безопасность: без MCP (нечем слать сообщения), без записи файлов, удаление и
-выключение запрещены и правилами Клода, и проверкой задачи здесь.
+    «скажи клоду открыть проект и поправить README»  -> фон: сразу «Передал Клоду», итог озвучит Кеша
+    «скажи клоду ещё добавь тесты»                   -> продолжает ту же сессию (15 минут, --resume)
+    «спроси клода почему небо голубое»               -> вопрос без инструментов, ответ сразу
+    «клод, сделай …»                                 -> то же, что «скажи клоду …» (core._claude_first)
 
-Учёба: если Клод вернул «PS: <команда>», фраза запоминается в
-data/learned_commands.json и в следующий раз выполняется локально, без Клода.
+Безопасность: подписка, а не API-ключ (ANTHROPIC_API_KEY не передаём), bypassPermissions не используем,
+без MCP (нечем слать сообщения), без записи файлов; удаление, выключение, отправка и пароли запрещены и
+правилами Клода, и проверкой задачи здесь. С сайта и из навыка Алисы - только вопрос без инструментов.
+«Открой клод» по-прежнему запускает приложение (commands.py).
 """
 
 import json
@@ -16,16 +17,22 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
+import time
 
+import config
 from config import DATA_DIR, ROBOT_HOSTS, ROBOT_SSH, ROBOT_URL
-from nlu import normalize
+import core
+from core import registry, short_answer, current_source, current_woke
+from dialog import Question
 
-MODEL = "claude-haiku-5-5"
-TIMEOUT = 180                     # сек на всю задачу (робот по SSH — дольше)
-LEARNED_FILE = DATA_DIR / "learned_commands.json"
+MODEL = "claude-sonnet-5-5"
+TIMEOUT = 180                     # сек на всю задачу (робот по SSH - дольше)
+ASK_TIMEOUT = 90
 WORK_DIR = DATA_DIR / "claude_work"   # пустая папка: без CLAUDE.md проекта и лишнего контекста
 ENABLED = True
+LIMITED_SOURCES = {"website", "alice"}  # оттуда только вопрос без инструментов
 
 ALLOWED_TOOLS = ["PowerShell", "Bash", "Read", "Glob", "Grep"]
 DISALLOWED_TOOLS = [
@@ -40,103 +47,64 @@ SYSTEM = (
     "Ты руки голосового помощника Кеша на Windows-ноутбуке пользователя. Выполни задачу "
     "на компьютере быстро, минимумом шагов (PowerShell). Ничего не удаляй, не выключай "
     "и не перезагружай компьютер, не отправляй сообщения, не меняй системные настройки "
-    "безопасности. Если задача опасная или непонятная — ничего не делай и так и скажи. "
-    "Ответ: одно короткое предложение по-русски без эмодзи и разметки, что сделал "
+    "безопасности. Если задача опасная или непонятная - ничего не делай и так и скажи. "
+    "Ответ: одно-два коротких предложения по-русски без эмодзи и разметки, что сделал "
     "(его озвучат голосом). "
-    "Окно самого помощника называется «Голосовой помощник Кеша» (процесс pythonw.exe, "
-    "main.py): «своё окно», «себя» — это оно. "
-    "Если действие можно повторить одной безопасной командой PowerShell, последней "
-    "строкой напиши: PS: <команда>\n"
+    "Окно самого помощника называется «JARVIS» (процесс pythonw.exe, "
+    "main.py): «своё окно», «себя» - это оно. "
     f"Робот: Yahboom Raspbot V2 на Raspberry Pi 5, ssh {ROBOT_SSH} (по ключу; если имя не "
-    f"находится — по IP: {', '.join(ROBOT_HOSTS[1:])}), код в /home/pi "
+    f"находится - по IP: {', '.join(ROBOT_HOSTS[1:])}), код в /home/pi "
     "(robot_web_final.py, класс Robot из myrobot), окружение ~/giga_env. Веб-API робота: "
-    f"{ROBOT_URL} — POST /api/move с JSON cmd (forward, backward, left, right, rotate_left, "
-    "rotate_right, stop) и speed 0–255; ещё /api/camera и /api/rgb. Подробности — в "
+    f"{ROBOT_URL} - POST /api/move с JSON cmd (forward, backward, left, right, rotate_left, "
+    "rotate_right, stop) и speed 0-255; ещё /api/camera и /api/rgb. Подробности - в "
     r"C:\Users\Yusuf\.claude\projects-details.md. "
-    "SSH запускай с -o BatchMode=yes -o ConnectTimeout=5. Движение — коротко "
-    "(1–2 секунды) и обязательно остановка моторов в конце; файлы на Pi не меняй."
+    "SSH запускай с -o BatchMode=yes -o ConnectTimeout=5. Движение - коротко "
+    "(1-2 секунды) и обязательно остановка моторов в конце; файлы на Pi не меняй."
 )
+ASK_SYSTEM = ("Ты отвечаешь голосовому помощнику. По-русски, без markdown, списков и эмодзи, "
+              "не длиннее двух коротких предложений.")
 
-# опасное не доверяем даже Клоду — отказ ещё до запуска
+# опасное не доверяем даже Клоду - отказ ещё до запуска
 _DANGER = re.compile(
     r"удал|сотр|стер|очист|формат|выключи (комп|ноут|пк)|перезагруз|отправ|напиши .*(сообщ|письм)|"
     r"пароль|реестр|antivir|антивир|defender|брандмауэр|firewall|купи|оплат|перевед", re.I)
-_PS_DANGER = re.compile(
-    r"remove-item|\brm\b|\bdel\b|\brd\b|rmdir|format|stop-computer|restart-computer|shutdown|"
-    r"reg\s+delete|clear-recyclebin|set-executionpolicy|invoke-expression|\biex\b|"
-    r"invoke-webrequest|\biwr\b|downloadstring|-encodedcommand", re.I)
 _EMOJI = re.compile("[\U0001F000-\U0001FFFF☀-➿️‍]")
-_PS_LINE = re.compile(r"^\s*PS\s*:\s*(.+?)\s*$", re.I | re.M)
+REFUSAL = "Такое не доверю даже Клоду."
 
-_lock = threading.Lock()
 _busy = threading.Event()
+_session = {"id": None, "until": 0.0}          # сессия Клода для «скажи клоду ещё …»
+_CONTINUE = re.compile(r"^(?:ещё|еще|и ещё|и еще|дальше|продолжай|а ещё|а еще)\b[\s,]*")
 
 
-# ---------- выученные команды ----------
-def _load() -> dict:
-    try:
-        with open(LEARNED_FILE, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def _save(data: dict):
-    LEARNED_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f"{LEARNED_FILE}.tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, LEARNED_FILE)
-
-
-def learn(phrase: str, ps: str, answer: str):
-    if _PS_DANGER.search(ps):
-        return
-    with _lock:
-        data = _load()
-        data[normalize(phrase)] = {"ps": ps, "answer": answer}
-        _save(data)
-
-
-def learned(phrase: str):
-    """Фраза, которую Клод уже выполнял -> {"ps", "answer"} или None."""
-    if not ENABLED:
-        return None
-    item = _load().get(normalize(phrase))
-    return item if item and not _PS_DANGER.search(item.get("ps", "")) else None
-
-
-def run_learned(item: dict) -> str:
-    _run_ps(item["ps"])
-    return item.get("answer") or "Готово."
-
-
-def _run_ps(command: str):
-    subprocess.Popen(["powershell", "-NoProfile", "-Command", command],
-                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-
-
-# ---------- Клод ----------
 def is_dangerous(task: str) -> bool:
     return bool(_DANGER.search(task))
 
 
-def build_cmd(task: str) -> list:
+def _env():
+    return {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}   # подписка, не API
+
+
+def build_cmd(task: str, resume: str = None, tools: bool = True) -> list:
+    """Командная строка `claude -p`. tools=False - просто вопрос: ни одного инструмента."""
     exe = shutil.which("claude") or "claude"
-    return [exe, "-p", task, "--model", MODEL, "--effort", "low",
-            "--output-format", "json", "--no-session-persistence",
-            "--strict-mcp-config", "--setting-sources", "project",
-            "--append-system-prompt", SYSTEM,
-            "--allowedTools", *ALLOWED_TOOLS, "--disallowedTools", *DISALLOWED_TOOLS]
+    cmd = [exe, "-p", task, "--model", MODEL, "--effort", "low", "--output-format", "json"]
+    if tools:
+        cmd += ["--strict-mcp-config", "--setting-sources", "project", "--append-system-prompt", SYSTEM,
+                "--allowedTools", *ALLOWED_TOOLS, "--disallowedTools", *DISALLOWED_TOOLS]
+        if resume:
+            cmd += ["--resume", resume]
+    else:
+        cmd += ["--tools", "", "--no-session-persistence", "--append-system-prompt", ASK_SYSTEM]
+    return cmd
 
 
-def _run_claude(task: str) -> str:
-    """-> текст ответа Клода. Подписка, а не API: ANTHROPIC_API_KEY не передаём."""
-    WORK_DIR.mkdir(parents=True, exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
-    out = subprocess.run(build_cmd(task), cwd=WORK_DIR, env=env, capture_output=True,
-                         text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT,
-                         stdin=subprocess.DEVNULL,
+def _run_claude(task: str, resume: str = None, tools: bool = True) -> "tuple[str, str | None]":
+    """-> (текст ответа, id сессии). Тесты подменяют эту функцию."""
+    if tools:
+        WORK_DIR.mkdir(parents=True, exist_ok=True)
+    out = subprocess.run(build_cmd(task, resume, tools), cwd=WORK_DIR if tools else tempfile.gettempdir(),
+                         env=_env(), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         timeout=TIMEOUT if tools else ASK_TIMEOUT, stdin=subprocess.DEVNULL,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         data = json.loads(out.stdout)
@@ -144,33 +112,45 @@ def _run_claude(task: str) -> str:
         raise RuntimeError((out.stderr or out.stdout or "нет ответа").strip()[:200])
     if data.get("is_error"):
         raise RuntimeError(str(data.get("result") or data.get("subtype"))[:200])
-    return (data.get("result") or "").strip()
+    return (data.get("result") or "").strip(), data.get("session_id")
 
 
-def parse(result: str) -> "tuple[str, str | None]":
-    """Ответ Клода -> (что сказать, PS-команда или None)."""
-    m = _PS_LINE.search(result)
-    ps = m.group(1).strip("` ") if m else None
-    said = _PS_LINE.sub("", result).replace("`", "").replace("*", "")
-    said = _EMOJI.sub("", said).strip()          # Silero эмодзи не читает
-    return said or "Готово.", ps
+def clean_reply(text: str) -> str:
+    said = _EMOJI.sub("", (text or "").replace("`", "").replace("*", "").replace("#", ""))
+    return " ".join(said.split()) or "Готово."
 
 
-def run(task: str, phrase: str, done) -> bool:
-    """Запустить задачу в фоне. done(text) вызовется с итогом. False — уже занят."""
+def ask(question: str) -> str:
+    """Вопрос Клоду без инструментов -> короткий ответ для озвучки."""
+    if not shutil.which("claude") and not ENABLED:
+        return "Не нашёл Claude Code на компьютере"
+    try:
+        text, _sid = _run_claude(question, tools=False)
+    except subprocess.TimeoutExpired:
+        return "Клод долго думает, попробуй ещё раз"
+    except Exception as e:
+        print(f"[claude] {type(e).__name__}: {e}")
+        return "Клод не ответил"
+    return clean_reply(text) if text else "Клод не ответил"
+
+
+def run(task: str, phrase: str, done, resume: bool = False) -> bool:
+    """Задача с инструментами в фоне. done(text) вызовется с итогом. False - Клод уже занят."""
     if _busy.is_set():
         return False
     _busy.set()
+    sid = _session["id"] if resume and time.time() < _session["until"] else None
 
     def work():
         try:
-            said, ps = parse(_run_claude(task))
-            if ps:
-                learn(phrase, ps, said)
+            text, new_sid = _run_claude(task, resume=sid)
+            said = clean_reply(text)
+            if new_sid:
+                _session.update(id=new_sid, until=time.time() + config.CLAUDE_SESSION_SEC)
         except subprocess.TimeoutExpired:
             said = "Клод не успел, слишком долго."
         except Exception as e:
-            print(f"[claude] {e}")
+            print(f"[claude] {type(e).__name__}: {e}")
             said = "Клод не справился."
         finally:
             _busy.clear()
@@ -178,3 +158,38 @@ def run(task: str, phrase: str, done) -> bool:
 
     threading.Thread(target=work, daemon=True, name="claude").start()
     return True
+
+
+# ---------- команда ----------
+_TELL = ["скажи клод", "передай клод", "попроси клод", "поручи клод"]
+
+
+@registry.command(_TELL, "Передать задачу Клоду (Claude Sonnet)", "Специальные", priority=101)
+def tell_claude(text):
+    """«скажи клоду …» -> фон; «скажи клоду ещё …» продолжает сессию. С сайта/Алисы - только вопрос."""
+    if not current_woke() or not ENABLED:
+        return None
+    task = text
+    for w in sorted(_TELL, key=len, reverse=True):
+        task = re.sub(rf"(?<!\w){re.escape(w)}\w*", " ", task, count=1)
+    task = " ".join(task.replace(",", " ").split())
+    resume = bool(_CONTINUE.match(task))
+    task = _CONTINUE.sub("", task).strip()
+    if not task:
+        return Question("Что передать Клоду?", template="скажи клоду {answer}")
+    if is_dangerous(task):
+        return REFUSAL
+    source = current_source()
+    if source in LIMITED_SOURCES:
+        return ask(task)
+
+    def done(said):
+        core.announce(short_answer(said, 40), title="Клод", speak=source == "voice")
+        if source == "telegram":
+            try:
+                from features import messenger
+                messenger.send_to_owners(said)
+            except Exception as e:
+                print(f"[claude] Telegram: {e}")
+
+    return "Передал Клоду." if run(task, text, done, resume=resume) else "Клод ещё занят прошлой просьбой."

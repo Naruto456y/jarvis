@@ -210,10 +210,47 @@ ALARM_SOUND = str(MEDIA_DIR / "basic-alarm-ringtone.mp3")
 # ============================================================
 #  WAKE-WORDS
 # ============================================================
-WAKE_WORDS = ["кеша", "кеш", "гоша", "чебурек", "кэш"]
-# Как GigaAM иногда слышит «Кеша». Считаются словом-активатором, только если стоят
-# в начале фразы (иначе «каша на завтрак» будила бы Кешу).
-WAKE_ALIASES = ["каша", "кеши", "кеше", "кешу", "геша", "киша", "беша", "кэша", "кеща", "тееша", "хеша", "кьеша"]
+# На какое слово он откликается. Переключить: python tools/wake_switch.py both|jarvis|kesha
+# (пишет data/wake_profile). Сам ассистент при этом остаётся Кешей.
+WAKE_PROFILES = {
+    "kesha": {
+        "name": "Кеша",
+        "words": ["кеша", "кеш", "гоша", "чебурек", "кэш"],
+        # как GigaAM иногда слышит слово: считаются только в начале фразы («каша на завтрак»)
+        "aliases": ["каша", "кеши", "кеше", "кешу", "геша", "киша", "беша", "кэша", "кеща", "тееша", "хеша", "кьеша"],
+        "forms": ["кеша", "кеши", "кеше", "кешу", "кешей", "кешенька", "кешка", "кешечка"],
+        "like": "кеша", "like_first": "кгхб", "like_len": (3, 6),
+        "not_wake": ["леша", "наша", "ваша", "каши", "кеды", "кета"],
+        "near_skip": ["леша", "даша", "паша", "маша", "яша", "миша", "саша", "наташа", "гоша", "лиза", "кира", "кишка", "каши"],
+        "data_dir": "wake", "voice_db": "voice_db", "soft_threshold": 0.5,
+        "trust_peak": None,
+    },
+    "jarvis": {
+        "name": "Джарвис",
+        "words": ["джарвис", "jarvis"],
+        "aliases": ["жарвис", "джервис", "джарвиз", "чарвис", "джарис", "джарви", "джарвес", "жарвиз", "джарвиc",
+                    "чарвиз", "чарвиф", "чарвес", "дарвис", "дарвес", "арвис", "карвиз", "дчарис"],
+        "forms": ["джарвис", "джарвиса", "джарвису", "джарвисом", "джарвисе", "jarvis"],
+        "like": "джарвис", "like_first": "джчщд", "like_len": (5, 8),
+        "not_wake": [],
+        "near_skip": ["сервис", "дарвин", "чарльз"],
+        "data_dir": "wake_jarvis", "voice_db": "voice_db_jarvis", "soft_threshold": 0.2,
+        # GigaAM слышит быстрое «Джарвис» как «чарльз», «сервис»: при такой уверенности детектора
+        # и одном-двух словах верим ему
+        "trust_peak": 0.99,
+    },
+}
+# «both»: оба имени. Основа — «Джарвис» (голова, база голоса, доверие при ослышке), а из «also»
+# берутся вторая голова детектора и нечёткое сравнение
+_j, _k = WAKE_PROFILES["jarvis"], WAKE_PROFILES["kesha"]
+WAKE_PROFILES["both"] = {**_j, "also": _k, "name": "Джарвис / Кеша", "not_wake": _k["not_wake"],
+                         **{key: _j[key] + _k[key] for key in ("words", "aliases", "forms", "near_skip")}}
+_wake_file = DATA_DIR / "wake_profile"
+WAKE_PROFILE = (os.getenv("WAKE_PROFILE") or
+                (_wake_file.read_text(encoding="utf-8").strip() if _wake_file.exists() else "") or "both")
+WAKE = WAKE_PROFILES.get(WAKE_PROFILE, WAKE_PROFILES["both"])
+WAKE_WORDS = WAKE["words"]
+WAKE_ALIASES = WAKE["aliases"]
 
 # ============================================================
 #  ФРАЗЫ
@@ -305,7 +342,7 @@ ALICE_PORT = 5656
 # ============================================================
 DESKTOP_WIDTH  = 1280
 DESKTOP_HEIGHT = 720
-DESKTOP_TITLE  = "Голосовой помощник Кеша"
+DESKTOP_TITLE  = "JARVIS"
 
 # ============================================================
 #  ПОГОДА
@@ -321,7 +358,7 @@ FUZZY_THRESHOLD = 0.84        # порог похожести (0..1) для не
 FUZZY_THRESHOLD_LONG = 0.80   # порог для длинных паттернов (>= 12 символов)
 FUZZY_MIN_LEN = 5             # короче — паттерн не участвует в нечётком поиске
 
-SESSION_STEPS = 3             # сколько последних реплик помним
+SESSION_STEPS = 6             # сколько последних реплик помним (нейросеть получает все)
 SESSION_TTL = 300             # через сколько секунд контекст «протухает»
 
 AI_CACHE_FILE = DATA_DIR / "ai_cache.json"
@@ -331,7 +368,26 @@ AI_COMMANDS_MAX_WORDS = 8     # длиннее — это вопрос, спис
 AI_MAX_WORDS = 10             # ответ GigaChat голосом — не длиннее стольких слов
 AI_FIX_COMMANDS = True        # без «Кеша» в окне команд: GigaChat исправляет фразу в команду (не отвечает)
 AI_FIX_MAX_WORDS = 5          # длиннее — фон, не спрашиваем
-AI_ONLY_ON_ASK = True         # GigaChat отвечает только на «спроси …»; непонятая фраза -> «Не понял команду»
+AI_ONLY_ON_ASK = False        # True - старый режим: нейросеть только на «спроси …»; сейчас непонятая фраза с «Кеша» идёт в мозг (brain/)
+LIST_TTL = 300                # с: сколько помним показанный список («удали вторую»)
+FOLLOWUP_SEC = 20             # с: вопрос вдогонку после ответа нейросети без слова «Кеша»
+QUESTION_WINDOW_SEC = 15      # с: окно команд после вопроса Кеши (ответ без «Кеша»)
+
+# ---------- мозг: локальная нейросеть (brain/) ----------
+BRAIN_ENABLED = True
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b")
+OLLAMA_KEEP_ALIVE = "30m"
+OLLAMA_NUM_CTX = 8192
+OLLAMA_TIMEOUT = 25           # с на один запрос к модели (первый, с загрузкой, ждём дольше)
+OLLAMA_FIRST_TIMEOUT = 60
+BRAIN_MAX_STEPS = 5           # шагов «модель - инструмент - модель» на одну фразу
+BRAIN_MAX_SEC = 45
+VOICE_ANSWER_WORDS = 35       # ответ нейросети голосом
+VOICE_DETAIL_WORDS = 90       # «подробнее»
+MCP_TIMEOUT = 20
+MCP_SERVERS_FILE = BASE_DIR / "mcp_servers.json"
+CLAUDE_SESSION_SEC = 15 * 60  # сколько Кеша помнит сессию Клода («скажи Клоду ещё …»)
 
 UNKNOWN_LOG_FILE = LOGS_DIR / "kesha.log"
 

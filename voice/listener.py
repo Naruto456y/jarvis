@@ -9,8 +9,10 @@ import time
 
 import persona
 import klog
+import core
+import dialog
 from core import handle_command, quick_control
-from config import WAKE_WORDS, MIC_ACTIVE_WINDOW, HOTKEY
+from config import DATA_DIR, WAKE, WAKE_WORDS, MIC_ACTIVE_WINDOW, HOTKEY, QUESTION_WINDOW_SEC
 from state_manager import State, set_state
 from .speaker import say, is_mic_blocked, mic_closed, stop_speaking, speech_left
 from . import sfx
@@ -18,7 +20,7 @@ from . import duck
 from . import mic
 from . import voicedb
 from .loudness import ShoutDetector, speech_db as speech_level
-from wake_text import addressed_to_other, near_kesha, has_wake as _has_wake, strip_wake as _clean, from_last_wake as _from_last_wake
+from wake_text import addressed_to_other, near_kesha, trusted_bare, drop_misheard, has_wake as _has_wake, strip_wake as _clean, from_last_wake as _from_last_wake
 
 WAKE_LISTEN_TIMEOUT = 6.0   # сколько ждём команду после wake word, сек
 ARM_TIMEOUT = 8.0           # после горячей клавиши — сколько ждём начала речи
@@ -112,6 +114,18 @@ class VoiceLoop:
             return
         while is_mic_blocked():
             time.sleep(0.05)
+        dialog.touch("voice")            # ждём ответ на вопрос с момента конца озвучки
+
+    # ---------- вопросы Кеши и продолжение разговора ----------
+    @staticmethod
+    def _awaiting():
+        """Кеша задала вопрос или только что ответила нейросеть: короткая фраза без «Кеша» - не фон."""
+        return core.has_pending("voice") or core.followup_open("voice")
+
+    @staticmethod
+    def _next_wait():
+        """Окно команд после ответа: на вопрос Кеши ждём не короче QUESTION_WINDOW_SEC."""
+        return max(MIC_ACTIVE_WINDOW, QUESTION_WINDOW_SEC) if core.has_pending("voice") else MIC_ACTIVE_WINDOW
 
     def _can_barge(self, text):
         """Перебивание словом «Кеша»: нужен детектор, который слушает сам (openWakeWord).
@@ -237,6 +251,8 @@ class VoiceLoop:
                 # в записи есть и речь до «Кеша» — берём с последнего слова-активатора
                 start_audio = None
                 cmd = _clean(_from_last_wake(text) or text)
+                if not _has_wake(text):
+                    cmd = drop_misheard(cmd, getattr(self.ww, "wake_text", ""))
                 if not cmd:
                     continue      # сказали только «Кеша» и замолчали — ждём команду как обычно
             else:
@@ -246,14 +262,15 @@ class VoiceLoop:
                 voicedb.save("command", self._last_audio, cmd)
             if addressed_to_other(cmd):
                 klog.phrase("IGNORED", "voice", cmd, "это Алисе (или другому помощнику), не Кеше")
-            elif cmd and not woke and len(cmd.split()) > BACKGROUND_MAX_WORDS:
+            elif cmd and not woke and len(cmd.split()) > (
+                    12 if core.has_pending("voice") else 8 if self._awaiting() else BACKGROUND_MAX_WORDS):
                 klog.phrase("IGNORED", "voice", cmd, f"без «Кеша» и длиннее {BACKGROUND_MAX_WORDS} слов — фон")
             elif cmd:
                 self._process(cmd, ai=woke)
                 import settings
                 if settings.get("mic_muted"):
                     return        # «стоп микрофон» — окно команд закрываем
-            wait, ai = MIC_ACTIVE_WINDOW, False
+            wait, ai = self._next_wait(), False
 
     def _quick(self, text):
         """«громче», «пауза», «скролл вниз» без «Кеша» — молча делаем, отвечаем только ошибкой."""
@@ -265,6 +282,11 @@ class VoiceLoop:
         return hit
 
     def _on_wake(self):
+        try:
+            from brain import llm
+            llm.warmup_async()           # модель в видеопамять, пока человек договаривает команду
+        except Exception:
+            pass
         duck.duck()
         set_state(State.WAKE)
         sfx.play("wake")
@@ -312,7 +334,7 @@ class VoiceLoop:
             if cmd:
                 voicedb.save("command", self._last_audio, cmd)
                 self._process(cmd)
-            self._active_window(MIC_ACTIVE_WINDOW, first_ai=False)
+            self._active_window(self._next_wait(), first_ai=False)
             return
         if text and not _has_wake(text):
             self._quick(text)
@@ -324,7 +346,7 @@ class VoiceLoop:
         if cmd:
             voicedb.save("command", self._last_audio, cmd)
             self._process(cmd)
-            self._active_window(MIC_ACTIVE_WINDOW, first_ai=False)
+            self._active_window(self._next_wait(), first_ai=False)
         else:
             self._active_window(WAKE_LISTEN_TIMEOUT)
 
@@ -404,15 +426,17 @@ def _gigaam_verify(rec):
     """Вторая ступень openWakeWord: GigaAM распознаёт последние 1.8 с — есть ли там «Кеша»."""
     local = getattr(rec, "local", rec)
 
-    def verify(pcm, peak=0.0):
+    def verify(pcm, peak=0.0, also_peak=0.0):
+        # also_peak — уверенность головы второго имени: доверие ослышке (trusted_bare) только у основной
+        best = max(peak, also_peak)
         with _stt_lock:
             text = local.recognize(pcm.tobytes())
-        ok = _has_wake(text) or (peak >= 0.9 and near_kesha(text))
+        ok = _has_wake(text) or (best >= 0.9 and near_kesha(text)) or trusted_bare(text, peak)
         verify.heard = text
         # в базу голоса: подтверждённое «Кеша» и трудные «не Кеша» — для дообучения детектора
-        voicedb.save("wake_pos" if ok else "wake_neg", pcm, text, score=float(peak))
+        voicedb.save("wake_pos" if ok else "wake_neg", pcm, text, score=float(best))
         if ok:   # «нет» не печатаем: на любой речи рядом их десятки
-            print(f"[voice] wake word подтверждён: {text!r} (пик {peak:.2f})")
+            print(f"[voice] wake word подтверждён: {text!r} (пик {best:.2f})")
         return ok
     return verify
 
@@ -444,6 +468,12 @@ def _quick_phrases(rec, loop_ref):
     return on_phrase
 
 
+def also_head():
+    """Голова второго имени из профиля «both»: (путь, мягкий порог) или None."""
+    also = WAKE.get("also")
+    return (DATA_DIR / also["data_dir"] / "oww_head.pt", also["soft_threshold"]) if also else None
+
+
 def _pick_wake_detector(rec=None):
     """Порядок: Porcupine со своим .ppn «Кеша» -> openWakeWord -> свой CNN -> GigaAM по тексту.
     Porcupine без .ppn не берём: он слушал бы английское «computer», а не «Кеша»."""
@@ -456,7 +486,8 @@ def _pick_wake_detector(rec=None):
         tried.append(("Porcupine", WakeWordDetector))
     verify = _gigaam_verify(rec) if rec is not None else None
     on_phrase = _quick_phrases(rec, lambda: _current) if rec is not None else None
-    tried += [("openWakeWord", lambda: OwwWakeDetector(verify=verify, on_phrase=on_phrase)),
+    tried += [("openWakeWord", lambda: OwwWakeDetector(verify=verify, on_phrase=on_phrase,
+                                                      soft_threshold=WAKE["soft_threshold"], also=also_head())),
               ("свой детектор", LocalWakeDetector)]
     for name, cls in tried:
         try:

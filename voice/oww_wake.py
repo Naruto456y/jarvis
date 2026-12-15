@@ -15,10 +15,10 @@ from pathlib import Path
 
 import numpy as np
 
-from config import DATA_DIR
+from config import DATA_DIR, WAKE
 
-WAKE_DIR = DATA_DIR / "wake"
-OWW_DIR = WAKE_DIR / "oww"
+WAKE_DIR = DATA_DIR / WAKE["data_dir"]          # своя голова и записи у каждого слова
+OWW_DIR = DATA_DIR / "wake" / "oww"            # сети признаков общие
 HEAD_PATH = WAKE_DIR / "oww_head.pt"
 RATE = 16000
 CHUNK = 1280            # 80 мс — шаг openWakeWord
@@ -94,14 +94,18 @@ class OwwWakeDetector:
     """Две ступени: оценка >= threshold — сразу «Кеша»; оценка >= soft_threshold
     (далеко, нечётко, но и «Наташа» тоже) — когда звук закончился, последние 1.8 с
     проверяет verify(int16, пик) (GigaAM: распознал ли «Кеша»)."""
-    label = "openWakeWord «Кеша»"
+    label = f"openWakeWord «{WAKE['name']}»"
     supports_on_wake = True     # wait_for_wake(on_wake=...) и запись с самого «Кеша» (wake_audio)
 
     def __init__(self, head_path=HEAD_PATH, device=None, hits_needed=2, verify=None, soft_threshold=0.5,
-                 on_phrase=None):
+                 on_phrase=None, also=None):
         if not Path(head_path).exists():
             raise RuntimeError(f"нет {head_path} — запусти python tools/train_oww.py all")
         self.net, self.threshold = load_head(head_path)
+        # вторая голова на тех же признаках: (сеть, порог, мягкий порог) для второго имени
+        self.also = None
+        if also and Path(also[0]).exists():
+            self.also = (*load_head(also[0]), also[1])
         self.fe = feature_extractor()
         self.device, self.hits_needed = device, hits_needed
         self.verify, self.soft_threshold = verify, soft_threshold
@@ -117,8 +121,9 @@ class OwwWakeDetector:
     def reset(self):
         self.fe.reset()
         self._audio = np.zeros(40 * CHUNK, dtype=np.int16)      # 3.2 с: хватит на фразу до PHRASE_MAX
-        self._hits = self._soft = 0
-        self._peak = 0.0
+        self._hits = 0
+        self._soft, self._peaks = [0, 0], [0.0, 0.0]   # по окну на голову: чужое не растягивает своё
+        self.also_score = 0.0
         self._warm = WARMUP
         self._voiced = self._quiet = 0
         self._woke = False
@@ -133,7 +138,12 @@ class OwwWakeDetector:
         with torch.no_grad():
             p = float(torch.sigmoid(self.net(x)))
         self.last_score = p
-        hits = hits + 1 if p >= self.threshold else 0
+        fired = p >= self.threshold
+        if self.also:
+            with torch.no_grad():
+                self.also_score = float(torch.sigmoid(self.also[0](x)))
+            fired = fired or self.also_score >= self.also[1]
+        hits = hits + 1 if fired else 0
         return hits, hits >= self.hits_needed
 
     def _phrase(self, chunk):
@@ -167,7 +177,7 @@ class OwwWakeDetector:
         p = self.last_score
         if self._warm:
             self._warm -= 1
-            self._hits = self._soft = 0
+            self._hits, self._soft = 0, [0, 0]
             return False
         # с проверкой GigaAM проверяем всё: на живой речи (видео) акустика тоже даёт 0.99+
         if fired and self.verify is None:
@@ -176,18 +186,25 @@ class OwwWakeDetector:
             self.reset()
             self.wake_audio = tail
             return True
-        if p >= self.soft_threshold:
-            self._soft += 1
-            self._peak = max(self._peak, p)
+        heads = [(p, self.soft_threshold)] + ([(self.also_score, self.also[2])] if self.also else [])
+        done = None                     # (номер головы, её пик) — чьё окно только что закрылось
+        for i, (score, soft_at) in enumerate(heads):
+            if score >= soft_at:
+                self._soft[i] += 1
+                self._peaks[i] = max(self._peaks[i], score)
+                continue
+            n, peak, self._soft[i], self._peaks[i] = self._soft[i], self._peaks[i], 0, 0.0
+            if n >= self.hits_needed and done is None:
+                done = i, peak
+        if done is None:
             return False
-        soft, peak, self._soft, self._peak = self._soft, self._peak, 0, 0.0
-        self._woke = self._woke or soft >= self.hits_needed
-        if soft < self.hits_needed:
-            return False
+        self._woke = True
+        head, peak = done
         if self.verify is None:
             self.last_event = (peak, "мимо")
             return False
-        ok = bool(self.verify(self._audio[-int(1.8 * RATE):], peak))
+        args = (0.0, peak) if head else (peak,)
+        ok = bool(self.verify(self._audio[-int(1.8 * RATE):], *args))
         self.last_event = (peak, "GigaAM: да" if ok else "GigaAM: нет")
         if ok:
             tail = self._audio[-WAKE_KEEP:].copy()
@@ -209,7 +226,8 @@ class OwwWakeDetector:
                     return False
                 data, _ = stream.read(CHUNK)
                 if should_pause is not None and should_pause():
-                    self._hits = self._soft = self._voiced = self._quiet = 0   # Кеша говорит сама
+                    self._soft, self._hits = [0, 0], 0
+                    self._voiced = self._quiet = 0   # Кеша говорит сама
                     continue
                 if self.step(np.frombuffer(bytes(data), dtype=np.int16)):
                     if on_wake is not None:

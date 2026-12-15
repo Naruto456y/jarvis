@@ -13,7 +13,7 @@ import os
 import re
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QTimer, QPointF, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer, QPointF, QRectF, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen, QRadialGradient, QBrush, QAction
 from PyQt6.QtWidgets import QWidget, QMenu, QApplication
 
@@ -28,7 +28,7 @@ STATE_COLORS = {
 STATE_CORE = {}            # цвет ядра по состоянию (core из реактора), иначе белый
 STATE_GLOW = {}            # цвет свечения (glow), иначе main
 DARK = {"fill": "#0A2432"}  # тёмная подложка внутри кольца (dark из реактора)
-UI_NAME = os.environ.get("KESHA_UI", "ui")
+UI_NAME = os.environ.get("KESHA_UI", "ui_naru")
 REACTOR_CONFIG = Path(__file__).parent / UI_NAME / "reactor_config.js"
 # превью Naru хранит свой реактор в отдельной настройке, основной UI — в "reactor"
 REACTOR_KEY = "reactor_naru" if UI_NAME == "ui_naru" else "reactor"
@@ -65,6 +65,26 @@ def _load_reactor_colors():
 
 
 _load_reactor_colors()
+
+# вид значка (вкладка «Значок» в студии): (по умолчанию, минимум, максимум)
+ICON_LIMITS = {"size": (SIZE, 48, 160), "ring": (3, 1, 6), "dash": (3, 0, 8),
+               "core": (1, 0.5, 1.5), "glow": (1, 0, 1.5)}
+
+
+def icon_config():
+    """Настройки значка из settings с проверкой: мусор заменяется значением по умолчанию."""
+    raw = settings.get("icon")
+    raw = raw if isinstance(raw, dict) else {}
+    cfg = {}
+    for key, (default, lo, hi) in ICON_LIMITS.items():
+        v = raw.get(key)
+        cfg[key] = min(hi, max(lo, v)) if isinstance(v, (int, float)) and math.isfinite(v) else default
+    cfg["fx"] = bool(raw.get("fx", True))
+    colors = raw.get("colors") if isinstance(raw.get("colors"), dict) else {}
+    cfg["colors"] = {k: v for k, v in colors.items() if isinstance(v, str) and re.fullmatch("#[0-9a-fA-F]{6}", v)}
+    return cfg
+
+
 STATE_TIPS = {
     "IDLE": "Кеша ждёт", "WAKE": "Слышу!", "LISTENING": "Слушаю…",
     "THINKING": "Думаю…", "SPEAKING": "Говорю", "ERROR": "Ошибка",
@@ -79,7 +99,8 @@ class FloatingReactor(QWidget):
         super().__init__(None, Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setFixedSize(SIZE, SIZE)
+        self.icon = icon_config()
+        self.setFixedSize(int(self.icon["size"]), int(self.icon["size"]))
         self.main_window = main_window
         self.state = state_manager.get_state().value
         self.phase = 0.0
@@ -121,13 +142,16 @@ class FloatingReactor(QWidget):
         pos = settings.get("float_pos")
         screen = QApplication.primaryScreen()
         geo = screen.availableGeometry() if screen else None
-        if pos and geo and geo.adjusted(-SIZE, -SIZE, 0, 0).contains(int(pos[0]), int(pos[1])):
+        size = self.width()
+        if pos and geo and geo.adjusted(-size, -size, 0, 0).contains(int(pos[0]), int(pos[1])):
             self.move(int(pos[0]), int(pos[1]))
         elif geo:
-            self.move(geo.right() - SIZE - 24, geo.bottom() - SIZE - 24)
+            self.move(geo.right() - size - 24, geo.bottom() - size - 24)
 
     # ---------- состояние ----------
     def _apply_state(self, state):
+        if state == "WAKE":             # отдельного вида у «слышу» нет
+            state = "LISTENING"
         self.state = state if state in STATE_COLORS else "IDLE"
         self.setToolTip(STATE_TIPS.get(self.state, "Кеша"))
         self.update()
@@ -137,6 +161,9 @@ class FloatingReactor(QWidget):
             self.setVisible(bool(settings.get("floating_icon")))
         if key == REACTOR_KEY:             # поменяли реактор в редакторе — значок тоже
             _apply_reactor(settings.get(REACTOR_KEY))
+        if key == "icon":
+            self.icon = icon_config()
+            self.setFixedSize(int(self.icon["size"]), int(self.icon["size"]))
         self.update()
 
     def _tick(self):
@@ -168,8 +195,11 @@ class FloatingReactor(QWidget):
     def paintEvent(self, _event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        k = self.width() / SIZE      # рисуем в координатах 76x76, размер значка — масштабом
+        p.scale(k, k)
         muted = bool(settings.get("mic_muted"))
-        c = QColor("#FF2840" if muted else STATE_COLORS[self.state])
+        own = self.icon["colors"].get(self.state)
+        c = QColor("#FF2840" if muted else self._color())
         center = QPointF(SIZE / 2, SIZE / 2)
         if muted:   # резкий удар раз в ~2 с, потом спад
             pulse = math.exp(-((self.phase / (2 * math.pi)) % 1) * 5)
@@ -177,8 +207,8 @@ class FloatingReactor(QWidget):
             pulse = 0.5 + 0.5 * math.sin(self.phase)
 
         glow = QRadialGradient(center, SIZE / 2)
-        g = QColor(c if muted else STATE_GLOW.get(self.state, STATE_COLORS[self.state]))
-        g.setAlpha(int(90 + 80 * pulse))
+        g = QColor(c if muted or own else STATE_GLOW.get(self.state, STATE_COLORS[self.state]))
+        g.setAlpha(min(255, int((90 + 80 * pulse) * self.icon["glow"])))
         glow.setColorAt(0.0, g)
         g.setAlpha(0)
         glow.setColorAt(1.0, g)
@@ -189,8 +219,9 @@ class FloatingReactor(QWidget):
         p.setBrush(QColor(DARK["fill"]))
         p.drawEllipse(center, SIZE * 0.33, SIZE * 0.33)
 
-        pen = QPen(c, 3)
-        pen.setDashPattern([3, 2.5])
+        pen = QPen(c, self.icon["ring"])
+        if self.icon["dash"]:
+            pen.setDashPattern([self.icon["dash"], self.icon["dash"] * 5 / 6])
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.save()
@@ -204,12 +235,12 @@ class FloatingReactor(QWidget):
         core.setColorAt(1.0, c)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QBrush(core))
-        r = SIZE * (0.16 + (0.012 if muted else 0.03) * pulse) * self.breath_scale
+        r = SIZE * (0.16 + (0.012 if muted else 0.03) * pulse) * self.breath_scale * self.icon["core"]
         p.drawEllipse(center, r, r)
 
         # Фейлы эффектов реактора (parity с ui_naru/reactor.js)
         fx_on = self._fx_for_state()
-        if not muted:
+        if not muted and self.icon["fx"]:
             if "ripple" in fx_on:
                 self._draw_ripple(p, center)
             if "orbit" in fx_on:
@@ -229,6 +260,9 @@ class FloatingReactor(QWidget):
                 p.drawEllipse(center, SIZE * 0.55, SIZE * 0.55)
         p.end()
 
+    def _color(self):
+        return self.icon["colors"].get(self.state) or STATE_COLORS[self.state]
+
     # ---------- FX рисование (парти с ui_naru/reactor.js) ----------
     def _fx_for_state(self):
         return {
@@ -241,47 +275,41 @@ class FloatingReactor(QWidget):
         }.get(self.state, [])
 
     def _draw_ripple(self, p, center):
-        # Konzentriческие кольца, расширяющиеся
+        # кольцо, расширяющееся и гаснущее
         r = (self.phase % (2 * math.pi)) / (2 * math.pi) * SIZE * 0.55
-        alpha = int(120 * (1 - r / (SIZE * 0.55)))
-        pen = QPen(QColor(STATE_COLORS[self.state].lstrip("#") if not STATE_COLORS[self.state].startswith("#") else STATE_COLORS[self.state]), 2)
-        pen.setColor(QColor(pen.color().red(), pen.color().green(), pen.color().blue(), max(0, alpha)))
-        p.setPen(pen)
+        color = QColor(self._color())
+        color.setAlpha(max(0, int(120 * (1 - r / (SIZE * 0.55)))))
+        p.setPen(QPen(color, 2))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawEllipse(center, r, r)
 
+    def _draw_comet(self, p, center, r, head, sweep, width):
+        """Дуга с затухающим хвостом; head — угол головы в градусах, знак sweep — сторона хвоста."""
+        rect = QRectF(center.x() - r, center.y() - r, 2 * r, 2 * r)
+        color = QColor(self._color())
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for i in range(8):
+            color.setAlpha(int(255 * ((i + 1) / 8) ** 1.6))
+            p.setPen(QPen(color, width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
+            p.drawArc(rect, int((head + sweep * (7 - i) / 8) * 16), int(sweep / 8 * 16))
+
     def _draw_orbit(self, p, center):
-        # Точки, движущиеся по орбите
-        orbit_r = SIZE * 0.42
-        for i in range(6):
-            ang = self.phase + i * math.pi / 3
-            x = center.x() + orbit_r * math.cos(ang)
-            y = center.y() + orbit_r * math.sin(ang)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(QColor(STATE_COLORS[self.state])))
-            p.drawEllipse(QPointF(x, y), 3, 3)
+        # две кометы по внешней орбите, друг напротив друга
+        head = -math.degrees(self.phase)
+        for shift in (0, 180):
+            self._draw_comet(p, center, SIZE * 0.43, head + shift, 110, 3)
 
     def _draw_eq(self, p, center):
-        # Бары эквалайзера
-        bar_w = 2
-        gap = 3
-        for i in range(8):
-            h = 4 + 8 * abs(math.sin(self.phase + i))
-            x = center.x() - 16 + i * (bar_w + gap)
-            y = center.y() + 16 - h
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(QColor(STATE_COLORS[self.state])))
-            p.drawRect(int(x), int(y), bar_w, int(h))
+        # голосовая волна прямо в ядре, тёмным: цвет «говорит» почти белый
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(DARK["fill"]))
+        for i in range(5):
+            h = 4 + (14 - 3 * abs(i - 2)) * abs(math.sin(self.phase * (1 + i * 0.23) + i * 1.7))
+            p.drawRect(QRectF(center.x() + (i - 2) * 4.5 - 1.25, center.y() - h / 2, 2.5, h))
 
     def _draw_radar(self, p, center):
-        # Вращающая линия радара
-        radar_r = SIZE * 0.45
-        end = QPointF(center.x() + radar_r * math.cos(self.phase),
-                      center.y() + radar_r * math.sin(self.phase))
-        pen = QPen(QColor(STATE_COLORS[self.state]), 2)
-        p.setPen(pen)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawLine(center, end)
+        # встречная комета внутри кольца
+        self._draw_comet(p, center, SIZE * 0.26, math.degrees(self.phase) * 1.6, -150, 2)
 
     def _draw_sparks(self, p, center):
         # Искры — точки, появляющиеся и исчезающие

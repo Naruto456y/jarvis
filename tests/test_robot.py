@@ -50,10 +50,15 @@ def test_robot_offline(monkeypatch):
 
 
 def test_other_robot_things_go_to_claude(moves, monkeypatch):
+    """Чего нет среди команд робота, делает Клод по просьбе «скажи клоду ...»."""
+    from features import claude_agent
     asked = []
-    monkeypatch.setattr(core, "_ask_claude", lambda task, clean, source: asked.append(task) or (None, "Сейчас сделаю."))
-    assert handle_command("кеша робот помигай подсветкой", "voice") == "Сейчас сделаю."
-    assert asked == ["робот Raspbot: робот помигай подсветкой"] and moves[0] == []
+    monkeypatch.setattr(claude_agent, "_run_claude", lambda task, resume=None, tools=True: asked.append(task) or ("ок", None))
+    monkeypatch.setattr(core, "announce", lambda *a, **k: None)
+    assert handle_command("кеша скажи клоду робот помигай подсветкой", "voice") == "Передал Клоду."
+    import time
+    time.sleep(0.2)
+    assert asked == ["робот помигай подсветкой"] and moves[0] == []
 
 
 def test_robot_falls_back_to_next_host(monkeypatch):

@@ -60,7 +60,7 @@
   dialog textarea { height:260px; margin:10px 0; }
   @media (max-width:860px) { .wrap { grid-template-columns:1fr; } .side { border-left:none; border-top:1px solid var(--line); max-height:none; } }
 </style>
-<link rel="stylesheet" href="naru.css?v=4">
+<link rel="stylesheet" href="naru.css?v=5">
 </head>
 <body>
 <header>
@@ -187,7 +187,7 @@ function show(state) {
 
 function renderTabs() {
   $('tabs').innerHTML = '';
-  REACTOR_STATES.forEach(st => {
+  REACTOR_STATES.filter(st => st !== 'WAKE').forEach(st => {
     const b = document.createElement('button');
     b.className = 'tab'; b.dataset.s = st; b.textContent = REACTOR_LABELS[st];
     b.style.setProperty('--c', cfg.states[st].main);
@@ -267,8 +267,8 @@ function runSeq(seq, loop) {
   clearTimeout(timer); step();
 }
 $('demo').onclick = () => { $('cycle').checked = false;
-  runSeq([['WAKE', 700], ['LISTENING', 1800], ['THINKING', 1200], ['SPEAKING', 2600], ['IDLE', 0]], false); };
-$('cycle').onchange = e => e.target.checked ? runSeq(REACTOR_STATES.map(s => [s, 2500]), true) : stopCycle();
+  runSeq([['LISTENING', 2200], ['THINKING', 1200], ['SPEAKING', 2600], ['IDLE', 0]], false); };
+$('cycle').onchange = e => e.target.checked ? runSeq(REACTOR_STATES.filter(s => s !== 'WAKE').map(s => [s, 2500]), true) : stopCycle();
 $('bg').onchange = e => { $('stage').className = 'stage bg-' + e.target.value; };
 
 // ---------- общее ----------

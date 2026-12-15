@@ -276,7 +276,7 @@ def test_ai_gets_context_only_for_followups(env, monkeypatch):
 
 def test_unknown_phrase_logged(env, monkeypatch, tmp_path):
     monkeypatch.setattr(core, "AI_AVAILABLE", False)
-    assert handle_command("бла бла бла", "voice") == "Не понял команду."
+    assert handle_command("бла бла бла", "voice") == "Нейросеть сейчас недоступна."
     assert "UNKNOWN | voice | бла бла бла" in _log(tmp_path)
 
 
@@ -295,9 +295,9 @@ def test_ai_cache_ttl_persist_and_limit(tmp_path):
 
 def test_session_keeps_last_steps_only():
     s = session.Session()
-    for i in range(5):
+    for i in range(9):
         s.remember(f"q{i}", f"a{i}")
-    assert [e["text"] for e in s.recent()] == ["q2", "q3", "q4"]
+    assert [e["text"] for e in s.recent()] == ["q3", "q4", "q5", "q6", "q7", "q8"]     # нейросети - последние 6
 
 
 def test_followup_regex_does_not_grab_normal_questions():

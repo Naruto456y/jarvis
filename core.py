@@ -7,7 +7,8 @@
   2. синонимы        («вруби лампу»  -> «включи лампу»)
   3. follow-up       («а в Питере?»  -> «погода в питере»)
   4. нечёткий поиск  (опечатки, искажения распознавания)
-  5. GigaChat        (перефразировать в команду ИЛИ ответить на вопрос)
+  5. мозг            (локальная нейросеть с инструментами, brain/); нет её - GigaChat
+                     (перефразировать в команду ИЛИ ответить на вопрос)
 Шаги 2–5 никогда не запускают опасные команды (risky=True) —
 их можно вызвать только точной фразой.
 """
@@ -27,10 +28,12 @@ import session
 import settings
 from ai_cache import cache as ai_cache
 from config import (WAKE_WORDS, AI_COMMANDS_MAX_WORDS, AI_MAX_WORDS, AI_FIX_COMMANDS, AI_FIX_MAX_WORDS,
-                    AI_ONLY_ON_ASK)
+                    AI_ONLY_ON_ASK, BRAIN_ENABLED)
 from nlu import (normalize, apply_synonyms, fuzzy_find, is_question, has_negation,
                  has_latin, fix_mixed_script)
 import intent
+import dialog
+from dialog import Question
 
 
 import corrector
@@ -219,6 +222,9 @@ except Exception as e:
     AI_AVAILABLE = False
 
 
+AI_DOWN = "Нейросеть сейчас недоступна."
+
+
 def gig_chat(gig, prompt: str) -> str:
     """Токен GigaChat живёт 30 минут, а help_manager берёт его один раз.
     Протух (401) — сбрасываем, chat() возьмёт новый, и пробуем ещё раз."""
@@ -231,8 +237,6 @@ def gig_chat(gig, prompt: str) -> str:
         return gig.chat(prompt)
 
 _CMD_REPLY = re.compile(r"^\s*CMD\s*:\s*(.+?)\s*$", re.I | re.S)
-_ACT_REPLY = re.compile(r"^\s*ACT\s*:\s*(.+?)\s*$", re.I | re.S)    # задача для Клода
-_ROBOT = re.compile(r"^(?!.*голос).*\bробот", re.I)    # про робота, но не «голос робота»
 
 
 def _commands_hint() -> str:
@@ -253,16 +257,11 @@ _AI_RULES = (
     "больше ничего не пиши. Если это вопрос или разговор, а не команда — просто ответь, без CMD. "
     "Фразу распознали по голосу: если она бессмысленная, обрывочная или непонятно, чего хотят, "
     "ответь ровно: Не понял.\n"
-    "Если просят сделать что-то на компьютере (окна, программы, папки, настройки звука и экрана), "
-    "а подходящей команды в списке нет — ответь ровно одной строкой: ACT: <задача полностью "
-    "своими словами>.\n"
     "Примеры:\n"
     "«врубай что-нибудь послушать» -> CMD: включи музыку\n"
     "«сделай звук потише» -> CMD: тише\n"
     "«глянь, что там с погодой в Сочи» -> CMD: погода в сочи\n"
     "«какая столица Франции?» -> Париж.\n"
-    "«выведи ватсап на передний план» -> ACT: выведи окно WhatsApp на передний план\n"
-    "«пусть робот поедет вперёд» -> ACT: робот Raspbot: проехать немного вперёд\n"
 )
 
 
@@ -322,7 +321,7 @@ def ai_ask(text: str, context: str = "") -> str:
     """Спросить GigaChat. Ответ вида «CMD: <команда>» значит, что фраза — команда
     (разбирает handle_command). Одинаковые вопросы берём из кэша (без контекста)."""
     if not AI_AVAILABLE or _gig is None:
-        return "Не понял команду."
+        return AI_DOWN
     key = "" if context else normalize(text)
     if key and settings.get("language") != "ru":
         key = f"{settings.get('language')}:{key}"
@@ -334,7 +333,7 @@ def ai_ask(text: str, context: str = "") -> str:
         answer = gig_chat(_gig, _build_prompt(text, context, with_commands))
         answer = (answer or "").strip()
         if not answer:
-            return "Не понял команду."
+            return AI_DOWN
         if not _CMD_REPLY.match(answer):
             for ch in '*%»`#$"':
                 answer = answer.replace(ch, "")
@@ -343,7 +342,7 @@ def ai_ask(text: str, context: str = "") -> str:
         return answer
     except Exception as e:
         print(f"[ai_ask] {e}")
-        return "Не понял команду."
+        return AI_DOWN
 
 
 _LANG_NAMES = {"en": "английский"}
@@ -444,6 +443,32 @@ def quick_control(text: str):
     return None
 
 
+# Группы глаголов: классификатор и нечёткий поиск не должны менять действие на противоположное
+# или чужое («удали первую ссылку» -> «открой первую ссылку»). Глагол фразы и глагол найденной
+# команды обязаны быть из одной группы; нет глагола из групп - ограничения нет.
+_VERB_GROUPS = {
+    "delete": "удали удалить удаляй сотри стереть очисти очистить выбрось",
+    "open": "открой открыть запусти запустить включи включить покажи показать зайди найди",
+    "close": "закрой закрыть выключи выключить отключи отключить заверши завершить останови прикрой выруби",
+    "add": "запиши записать создай создать",
+    "up": "прибавь увеличь повысь подними погромче громче",
+    "down": "убавь уменьши снизь понизь сбавь потише тише приглуши",
+}
+_VERB_OF = {w: g for g, ws in _VERB_GROUPS.items() for w in ws.split()}
+
+
+def _verb_group(norm: str):
+    for w in norm.split()[:3]:
+        if w in _VERB_OF:
+            return _VERB_OF[w]
+    return None
+
+
+def verbs_compatible(phrase_norm: str, pattern: str) -> bool:
+    a, b = _verb_group(phrase_norm), _verb_group(normalize(pattern))
+    return a is None or b is None or a == b
+
+
 def _understand(clean: str, source: str, sess):
     """Шаги 2–4: синонимы, follow-up, fuzzy. -> (cmd, ответ) или None."""
     norm = normalize(clean)
@@ -462,7 +487,7 @@ def _understand(clean: str, source: str, sess):
         # «какая пагода»: fuzzy только если паттерн начинается с того же вопросительного слова,
         # иначе «как дела у мамы» превратилось бы в команду
         m = fuzzy_find(norm, registry.commands)
-        if m and normalize(m.pattern).split()[0] == norm.split()[0]:
+        if m and normalize(m.pattern).split()[0] == norm.split()[0] and verbs_compatible(norm, m.pattern):
             hit = _exact(m.rewritten, allow_risky=False)
             if hit:
                 klog.phrase("FUZZY", source, clean, f"{m.pattern!r} {m.score:.2f} -> {hit[0]['name']}")
@@ -479,7 +504,7 @@ def _understand(clean: str, source: str, sess):
 
     # fuzzy: «включи лапму»
     m = fuzzy_find(syn, registry.commands)
-    if m:
+    if m and verbs_compatible(syn, m.pattern):
         hit = _exact(m.rewritten, allow_risky=False)
         if hit:
             klog.phrase("FUZZY", source, clean,
@@ -494,6 +519,9 @@ def _by_meaning(norm: str, clean: str, source: str):
     """Шаг 4б: классификатор намерений (rubert-tiny2). -> (cmd, ответ) или None."""
     m = intent.find(norm, registry.commands)
     if not m:
+        return None
+    if not verbs_compatible(norm, m.pattern):
+        klog.phrase("UNKNOWN", source, clean, f"по смыслу {m.pattern!r}, но глагол из другой группы - не выполняю")
         return None
     hit = _exact(m.pattern, allow_risky=False)
     if hit:
@@ -517,28 +545,39 @@ def _answer_as_command(answer: str):
     return None
 
 
+def _brain(clean: str, source: str, sess, woke: bool, read_only: bool = False, detail: bool = False):
+    """Локальная нейросеть с инструментами (brain/). -> (cmd, ответ) или None, если её нет."""
+    if not BRAIN_ENABLED:
+        return None
+    try:
+        from brain import agent
+        return agent.run(clean, source, sess, woke=woke, read_only=read_only, detail=detail)
+    except Exception as e:
+        print(f"[brain] {type(e).__name__}: {e}")
+        return None
+
+
 def _ask_ai(clean: str, source: str, sess):
-    """Шаг 5. -> (cmd или None, ответ). GigaChat везде, Клод убран."""
-    if AI_ONLY_ON_ASK:      # GigaChat — только по «спроси …» (features/web.py -> ai_answer)
-        klog.phrase("UNKNOWN", source, clean, "GigaChat только по «спроси»")
+    """Шаг 5. -> (cmd или None, ответ). Мозг (Ollama) -> запасной GigaChat -> «недоступна»."""
+    if AI_ONLY_ON_ASK:      # старый режим: нейросеть только по «спроси …» (features/web.py -> ai_answer)
+        klog.phrase("UNKNOWN", source, clean, "нейросеть только по «спроси»")
         return None, "Не понял команду. Если это вопрос, скажи «спроси …»."
+    hit = _brain(clean, source, sess, woke=current_woke())
+    if hit is not None:
+        return hit
+    from brain import llm
+    if llm.mode() == "local":
+        klog.phrase("UNKNOWN", source, clean, "локальная нейросеть недоступна")
+        return None, AI_DOWN
     norm = normalize(clean)
     ctx = sess.context() if session.looks_like_followup(norm) else ""
     answer = ai_ask(clean, context=ctx) if ctx else ai_ask(clean)
-
-    act = _ACT_REPLY.match(answer)
-    if act:
-        # ACT ответ от GigaChat — выполняем как команду локально
-        task = act.group(1).strip(" \"'«»`")
-        return _handle_act_locally(task, clean, source)
-
     m = _CMD_REPLY.match(answer)
     rewritten = m.group(1).strip(" \"'«»`.").lower() if m else _answer_as_command(answer)
     if rewritten is None:
-        if answer.lower().startswith("не понял"):
-            fb = _gigachat_fallback(clean, source)
-            if fb:
-                return fb
+        if answer == AI_DOWN:
+            klog.phrase("UNKNOWN", source, clean, "нейросеть недоступна")
+            return None, AI_DOWN
         klog.phrase("UNKNOWN", source, clean, "ответ: " + answer[:80])
         return None, short_answer(answer)
 
@@ -548,75 +587,7 @@ def _ask_ai(clean: str, source: str, sess):
         _learn_fix(clean, rewritten, source)
         return hit
     klog.phrase("UNKNOWN", source, clean, f"AI предложил {rewritten!r}, но команды нет")
-    return _gigachat_fallback(clean, source) or (None, "Не понял команду.")
-
-
-def _handle_act_locally(task: str, clean: str, source: str):
-    """Обрабатываем ACT запросы локально через GigaChat (без Клода)."""
-    from features import claude_agent
-    if claude_agent.is_dangerous(task) or claude_agent.is_dangerous(clean):
-        klog.phrase("ACT_LOCAL", source, clean, f"{task!r} — опасно, не выполняем")
-        return None, "Такое не доверю."
-    
-    # Просто спрашиваем GigaChat, как сделать это
-    answer = ai_ask(f"Пользователь просит: {task}. Дай краткую инструкцию, что нажать/написать.")
-    announce(short_answer(answer, 20), title="GigaChat", speak=source == "voice")
-    if source == "telegram":
-        try:
-            from features import messenger
-            messenger.send_to_owners(answer)
-        except Exception as e:
-            print(f"[act] Telegram: {e}")
-    return {"name": "gigachat_act"}, "Сейчас сделаю."
-
-
-def _gigachat_fallback(clean: str, source: str = None):
-    """Неизвестная команда -> GigaChat. -> (cmd, ответ) или None.
-    Фраза без «Кеша» (могла быть фоном), вопрос (на него отвечает GigaChat), обрывок."""
-    if AI_ONLY_ON_ASK or not current_woke():
-        return None
-    norm = normalize(clean)
-    lo, hi = 2, 12
-    if not lo <= len(norm.split()) <= hi or is_question(norm):
-        return None
-    source = source or current_source()
-    
-    task = (f"Пользователь сказал голосовому помощнику: «{clean}». Готовой команды для этого "
-            "нет — пойми, чего он хочет, и сделай это на компьютере.")
-    return _ask_gigachat(task, clean, source)
-
-
-def _ask_gigachat(task: str, clean: str, source: str):
-    """Задачу делает GigaChat в фоне, итог Кеша скажет сама."""
-    # Проверка на опасность через тот же heuristics
-    from features import claude_agent
-    if claude_agent.is_dangerous(task) or claude_agent.is_dangerous(clean):
-        klog.phrase("UNKNOWN", source, clean, f"GIGA {task!r} — опасно, не даю")
-        return None, "Такое не доверю."
-
-    def done(text):
-        klog.phrase("GIGA", source, clean, text[:80])
-        announce(short_answer(text, 20), title="GigaChat", speak=source == "voice")
-        if source == "telegram":
-            try:
-                from features import messenger
-                messenger.send_to_owners(text)
-            except Exception as e:
-                print(f"[gigachat] Telegram: {e}")
-
-    # Запускаем в фоне простой запрос к GigaChat
-    import threading
-    def run():
-        try:
-            result = ai_ask(task)
-            done(result)
-        except Exception as e:
-            print(f"[gigachat] error: {e}")
-            announce("Ошибка GigaChat", title="GigaChat", speak=source == "voice")
-    
-    threading.Thread(target=run, daemon=True).start()
-    klog.phrase("AI_CMD", source, clean, f"GIGA {task!r} -> gigachat")
-    return {"name": "gigachat"}, "Сейчас сделаю."
+    return None, "Не понял команду."
 
 
 def _ai_fix(clean: str, source: str, sess):
@@ -698,40 +669,124 @@ def split_commands(clean: str) -> list:
     parts = [p.strip(" ,.") for p in _SPLIT_RE.split(clean) if p and p.strip(" ,.")]
     if len(parts) < 2 or not all(next(_matching(p), None) is not None for p in parts):
         return [clean]
+    names = [next(_matching(p))["name"] for p in parts]
+    if len(set(names)) == 1:                 # «не слышно, сделай погромче» - одна просьба, а не две
+        return [parts[0]]
     return parts
 
 
 # ============================================================
 #  ГЛАВНАЯ ФУНКЦИЯ
 # ============================================================
-# ---------- вопрос «да / нет» после команды («Открыть первую ссылку?») ----------
-ASK_TTL = 20            # с: дольше ответ «да» уже не про этот вопрос
-_YES = {"да", "давай", "ага", "угу", "конечно", "открой", "открывай", "да давай", "да открой",
-        "давай открой", "можно", "ну давай", "да конечно", "yes", "ок да", "хочу"}
-_NO = {"нет", "не", "неа", "не надо", "не нужно", "нет спасибо", "не открывай", "отмена",
-       "не стоит", "нет не надо", "не хочу", "ну нет"}
-_asked = {}             # источник -> (что сделать на «да», до какого времени ждём)
+# ---------- вопросы Кеши и ответы на них (dialog.py) ----------
+ASK_TTL = dialog.TTL
 
 
 def ask_yes_no(on_yes, ttl=ASK_TTL):
-    """Команда задала вопрос: следующий «да» вызовет on_yes(), «нет» ответит «Ок»."""
-    _asked[current_source()] = (on_yes, time.time() + ttl)
+    """Команда задала вопрос текстом: следующий «да» вызовет on_yes(), «нет» ответит «Ок»."""
+    dialog.set_pending(current_source(), Question("", kind="yes_no", on_answer=lambda _yes: on_yes()), ttl)
+
+
+def ai_ready() -> bool:
+    """Есть чем думать: локальная нейросеть или GigaChat (по выбранному режиму)."""
+    try:
+        from brain import llm
+        mode = llm.mode()
+        if BRAIN_ENABLED and llm.available():
+            return True
+        return mode != "local" and AI_AVAILABLE and _gig is not None
+    except Exception:
+        return AI_AVAILABLE and _gig is not None
+
+
+def has_pending(source: str = "voice") -> bool:
+    """Кеша ждёт ответа на вопрос: слово «Кеша» не нужно (голосовой цикл)."""
+    return dialog.peek(source) is not None
+
+
+def followup_open(source: str = "voice") -> bool:
+    """Нейросеть только что ответила: короткий вопрос вдогонку принимается без «Кеша»."""
+    return session.get(source).followup_open()
+
+
+class _Rerun:
+    """Ответ без своего обработчика: исходная фраза + ответ выполняется заново."""
+    def __init__(self, phrase):
+        self.phrase = phrase
+
+
+def _covers_command(norm: str) -> bool:
+    """Фраза почти целиком - точная фраза какой-то команды («открой ютуб», «громче»)."""
+    n = len(norm.split())
+    for cmd in registry.commands:
+        m = cmd["regex"].search(norm)
+        if m and len(m.group(0).split()) >= n - 1:
+            return True
+    return False
 
 
 def _answer_question(clean, source):
-    pending = _asked.pop(source, None)          # любая следующая фраза закрывает вопрос
-    if not pending or time.time() > pending[1]:
+    """Ответ на вопрос Кеши -> строка / Question / _Rerun, или None: это не ответ (вопрос закрыт)."""
+    q = dialog.pop(source)                          # любая следующая фраза закрывает вопрос
+    if q is None:
         return None
-    reply = " ".join(clean.lower().replace("ё", "е").strip(" .,!?").split())
-    if reply in _YES:
-        token = _source.set(source)
-        try:
-            return pending[0]()
-        finally:
-            _source.reset(token)
-    if reply in _NO:
+    status, value = dialog.resolve(q, clean, is_command=_covers_command)
+    if status == "none":
+        return None
+    if status == "cancel":
         return "Ок"
-    return None
+    if q.on_answer is None:
+        return _Rerun(q.template.format(phrase=q.phrase, answer=clean).strip())
+    token = _source.set(source)
+    try:
+        result = q.on_answer(value)
+    finally:
+        _source.reset(token)
+    return "Ок" if result is None or result == "" and not isinstance(result, Question) else result
+
+
+_LIST_VERBS = {
+    "delete": {"удали", "удалить", "сотри", "убери", "выбрось"},
+    "done": {"выполни", "выполнил", "выполнила", "сделал", "сделала", "вычеркни", "отметь", "готово"},
+    "read": {"прочитай", "читай", "зачитай", "открой", "покажи", "что в"},
+}
+_LIST_NOUNS = {"заметку", "заметка", "задачу", "задача", "дело", "пункт", "письмо", "сообщение", "номер",
+               "под", "номером", "как", "выполненной", "выполненное", "из", "списка", "его", "ее"}
+
+
+def _list_reference(clean, sess):
+    """«удали вторую», «выполнил первую», «прочитай третье» по последнему показанному списку."""
+    shown = sess.last_list()
+    if not shown:
+        return None
+    words = normalize(clean).split()
+    if len(words) < 2:
+        return None
+    verb = next((v for v, vs in _LIST_VERBS.items() if words[0] in vs), None)
+    if verb is None or verb not in shown["actions"]:
+        return None
+    rest = words[1:]
+    named = {("note" if w.startswith("заметк") else "mail" if w.startswith(("письм", "сообщен")) else "todo")
+             for w in rest if w.startswith(("заметк", "задач", "дел", "письм", "сообщен"))}
+    if named and ({"ticktick": "todo"}.get(shown["kind"], shown["kind"]) not in named):
+        return None                              # «удали заметку 1» после списка дел - про заметки
+    ref = [w for w in rest if w not in _LIST_NOUNS]
+    if len(ref) != 1:
+        return None
+    idx = dialog.parse_index(ref[0], len(shown["items"]))
+    if idx is None:
+        return None
+    return shown["actions"][verb](idx)
+
+
+def _deliver(source, text, clean, response, name):
+    """Ответ на вопрос или ссылку на список: журнал, события, продолжение вопроса."""
+    if isinstance(response, Question):
+        response.phrase = clean
+        dialog.set_pending(source, response)
+    klog.phrase("RUN", source, clean, f"{name} -> {str(response)[:70]}")
+    emit_event(source, text, response)
+    return response
 
 
 # как STT слышит «Клод»: cloud, claude, клауд, клоуд, клаут…
@@ -739,74 +794,154 @@ _CLAUDE_STT = re.compile(r"(?<![\w])(?:cloud|claude|clode|клауд\w*|клоу
 _CLAUDE_ASK = re.compile(r"^\s*(?:спроси\s+(?:у\s+)?)?клод\s+(?!открой|запусти|включи|закрой)(.+)$")
 
 
+_CLAUDE_TELL = re.compile(
+    r"^(?:(?:скажи|передай|попроси|поручи)\s+клод\s+(?P<a>.+)|"
+    r"клод\s+(?P<b>(?:сделай|найди|проверь|посмотри|исправь|поправь|создай|подготовь|разберись|напиши|"
+    r"отредактируй|запусти тесты|добавь)\b.+))$")
+
+
 def _claude_first(clean: str) -> str:
-    """«Cloud» в любом написании -> «клод». «Клод <вопрос>» и «спроси клода <вопрос>» — первыми:
-    уходят нейросети, а не расползаются по другим командам. «Открой клод» остаётся запуском приложения."""
+    """«Cloud» в любом написании -> «клод». «Скажи клоду …» и «клод, сделай …» -> «скажи клод …» (задача);
+    «клод <вопрос>» и «спроси клода <вопрос>» - первыми: вопрос уходит Клоду, а не расползается по другим
+    командам. «Открой клод» остаётся запуском приложения."""
     if not _CLAUDE_STT.search(clean):
         return clean
     text = _CLAUDE_STT.sub("клод", clean)
-    m = _CLAUDE_ASK.match(" ".join(text.lower().replace(",", " ").split()))
+    flat = " ".join(text.lower().replace(",", " ").split())
+    t = _CLAUDE_TELL.match(flat)
+    if t:
+        return "скажи клод " + (t.group("a") or t.group("b"))
+    m = _CLAUDE_ASK.match(flat)
     return "спроси клода " + m.group(1) if m else text
 
 
-def handle_command(text: str, source: str = "app", ai: bool = True) -> str:
+_DETAIL = {"подробнее", "расскажи подробнее", "а подробнее", "давай подробнее", "поподробнее",
+           "расскажи поподробнее"}
+
+# личное в ответе (почта, мессенджеры, TickTick): ответ не пишем в журнал и не отдаём облачной нейросети
+_private = contextvars.ContextVar("kesha_private", default=False)
+
+
+def mark_private():
+    """Команда прочитала личное: ответ не уйдёт в GigaChat (перевод, история) и в журнал."""
+    _private.set(True)
+
+
+def risky_match(phrase: str):
+    """Опасная команда, которую поймала бы эта фраза, или None (для run_command мозга)."""
+    registry.ensure_overrides()
+    text = remove_wake_words((phrase or "").strip())
+    return next((c for c in _matching(text) if c.get("risky")), None)
+
+
+def run_phrase(phrase: str, source: str = "app", allow_risky: bool = False):
+    """Выполнить фразу как команду (для мозга): -> ответ, Question или None, если команды нет.
+    Опасные команды (risky) - только с allow_risky=True, то есть после «да» пользователя."""
+    registry.ensure_overrides()
+    text = remove_wake_words((phrase or "").strip())
+    if not text:
+        return None
+    sess = session.get(source)
+    token, woke = _source.set(source), _woke.set(True)
+    try:
+        hit = _exact(text, allow_risky=allow_risky) or (None if allow_risky else _understand(text, source, sess))
+    finally:
+        _woke.reset(woke)
+        _source.reset(token)
+    if not hit:
+        return None
+    klog.phrase("RUN", source, text, f"{hit[0]['name']} (через нейросеть)")
+    return hit[1]
+
+
+def _followup_brain(clean, source, sess):
+    """Фраза без «Кеша» сразу после ответа нейросети («а сколько ему лет?»): только чтение."""
+    norm = normalize(clean)
+    if not sess.followup_open() or len(norm.split()) > 8:
+        return None
+    if not (is_question(norm) or session.looks_like_followup(norm)):
+        return None
+    return _brain(clean, source, sess, woke=False, read_only=True)
+
+
+def handle_command(text: str, source: str = "app", ai: bool = True, _shown: str = None) -> str:
     """
     Принимает команду от любого интерфейса.
     :param source: "app" | "telegram" | "alice" | "website" | "voice"
-    :param ai: False — только локальные команды, без GigaChat (голос без слова «Кеша»:
+    :param ai: False — только локальные команды, без нейросети (голос без слова «Кеша»:
                фоновая речь из телевизора не должна превращаться в команды). Не нашлось — "".
+    Возвращает строку; если Кеша задала вопрос, это dialog.Question (подкласс str).
     """
     if not text or not text.strip():
         return ""
     registry.ensure_overrides()
+    shown = _shown or text
 
     clean = _claude_first(fix_mixed_script(remove_wake_words(text)))
     fixed = corrector.apply(clean)
     if fixed != clean:
         klog.phrase("FIXED", source, clean, f"-> {fixed}")
         clean = fixed
+    sess = session.get(source)
     answer = _answer_question(clean, source)
+    if isinstance(answer, _Rerun):                  # «найди» -> «котиков» = «найди котиков»
+        return handle_command(answer.phrase, source=source, ai=ai, _shown=shown)
     if answer is not None:
-        klog.phrase("RUN", source, clean, f"ответ на вопрос -> {answer[:70]}")
-        emit_event(source, text, answer)
-        return answer
+        return _deliver(source, shown, clean, answer, "ответ на вопрос")
+    token = _source.set(source)
+    try:
+        answer = _list_reference(clean, sess)       # «удали вторую» по последнему списку
+    finally:
+        _source.reset(token)
+    if answer is not None:
+        return _deliver(source, shown, clean, answer, "list_reference")
     from features import robot
     answer = robot.followup(clean)              # «назад» сразу после «робот вперёд» — роботу
     if answer is not None:
         klog.phrase("RUN", source, clean, f"robot_followup -> {answer}")
-        emit_event(source, text, answer)
+        emit_event(source, shown, answer)
         return answer
     parts = split_commands(clean)
     if len(parts) > 1:                  # «включи музыку и сделай громче»
         klog.phrase("MULTI", source, clean, " | ".join(parts))
         answers = [handle_command(p, source=source, ai=ai) for p in parts]
         return " ".join(a for a in answers if a)
-    sess = session.get(source)
     token = _source.set(source)
     woke_token = _woke.set(ai)
+    priv_token = _private.set(False)
     try:
-        hit = _exact(clean) or _understand(clean, source, sess)
+        hit = None
+        if normalize(clean) in _DETAIL and sess.last_brain_text and sess.recent():
+            hit = _brain(sess.last_brain_text, source, sess, woke=ai, detail=True)
+        hit = hit or _exact(clean) or _understand(clean, source, sess)
         if hit:
             if corrector.note_success(source, clean):
                 klog.phrase("LEARNED_FIX", source, clean, "выучено по повтору непонятой фразы")
         else:
             corrector.note_failure(source, clean)
         if not hit and not ai:
-            hit = _ai_fix(clean, source, sess)
+            hit = _followup_brain(clean, source, sess) or _ai_fix(clean, source, sess)
             if not hit:
                 return ""
         cmd, response = hit if hit else _ask_ai(clean, source, sess)
+        private = _private.get() or bool(cmd and cmd.get("private"))
     finally:
+        _private.reset(priv_token)
         _woke.reset(woke_token)
         _source.reset(token)
 
-    sess.remember(clean, response, cmd.get("followup") if cmd else None)
+    if isinstance(response, Question):
+        response.phrase = clean
+        dialog.set_pending(source, response)
+    sess.remember(clean, response, cmd.get("followup") if cmd else None, private=private)
     if cmd:
-        klog.phrase("RUN", source, clean, f"{cmd['name']} -> {(response or '')[:70]}")
-    _run_command_hooks(source, cmd["name"] if cmd else "ai", clean, response)
+        klog.phrase("RUN", source, clean, f"{cmd['name']} -> "
+                    + ("(личное)" if private else (response or "")[:70]))
+    _run_command_hooks(source, cmd["name"] if cmd else "ai", clean, "" if private else response)
 
-    response = localize(response)
-    emit_event(source, text, response)
+    if not private and not isinstance(response, Question):
+        response = localize(response)
+    emit_event(source, shown, response)
     return response
 
 

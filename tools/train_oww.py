@@ -233,6 +233,9 @@ def cmd_speech(sec=120):
 
 
 if __name__ == "__main__":
+    from config import WAKE_PROFILE
+    if WAKE_PROFILE != "kesha":
+        sys.exit("Сейчас отклик не «Кеша»: для «Джарвиса» — python tools/train_jarvis.py")
     action = sys.argv[1] if len(sys.argv) > 1 else "all"
     if action == "far":
         cmd_far()

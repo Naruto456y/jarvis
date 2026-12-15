@@ -2,10 +2,10 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>Кеша</title>
+<title>JARVIS</title>
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="reactor.css?v=5">
-<link rel="stylesheet" href="naru.css?v=3">
+<link rel="stylesheet" href="reactor.css?v=6">
+<link rel="stylesheet" href="naru.css?v=5">
 </head>
 <body>
 <div class="edge edge-top"    id="edge-app"></div>
@@ -26,7 +26,18 @@
   </aside>
 
   <main class="panel panel-center">
-    <h1 class="main-title">Голосовой<br>помощник Кеша</h1>
+    <h1 class="main-title" aria-label="JARVIS, voice assistant">
+      <span class="mt-brand" aria-hidden="true">
+        <span class="mt-lit">
+          <span class="mt-bloom">JARVIS</span>
+          <span class="mt-text">JARVIS</span>
+        </span>
+        <span class="mt-ghost mt-g1">JARVIS</span>
+        <span class="mt-ghost mt-g2">JARVIS</span>
+      </span>
+      <span class="mt-sub" aria-hidden="true"><span class="mt-sub-text">VOICE ASSISTANT</span></span>
+      <span class="mt-scan" aria-hidden="true"></span>
+    </h1>
     <div class="reactor" id="reactor">
     </div>
     <div class="controls">
@@ -46,7 +57,7 @@
     <h2 class="panel-title">Команды</h2>
     <div class="search-box">
       <input type="text" id="cmdSearch" placeholder="Поиск команды...">
-      <span class="search-icon">&#128269;</span>
+      <span class="search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></span>
     </div>
     <div class="commands-scroll" id="commandsScroll"></div>
   </aside>
@@ -55,8 +66,8 @@
 <script src="qwebchannel.js"></script>
 <script src="reactor_config.js"></script>
 <script src="reactor.js"></script>
-<script src="design.js"></script>
-<script src="script.js"></script>
-<script src="naru.js?v=4"></script>
+<script src="design.js?v=2"></script>
+<script src="script.js?v=3"></script>
+<script src="naru.js?v=6"></script>
 </body>
 </html>

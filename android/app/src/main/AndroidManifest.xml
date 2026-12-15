@@ -21,6 +21,7 @@
 
     <application
         android:label="Кеша"
+        android:icon="@drawable/ic_launcher"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.NoActionBar">

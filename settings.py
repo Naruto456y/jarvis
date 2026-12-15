@@ -22,6 +22,7 @@ DEFAULTS = {
     "language": "ru",        # ru | en — язык ответов и озвучки
     "voice": "male",         # male (eugene) | female (xenia) | robot (Silero, офлайн, ~0.3 с) | google (онлайн, 7–10 с)
     "theme": "dark",         # dark | light — тема десктоп-интерфейса
+    "icon": None,            # вид маленького значка (вкладка «Значок» в студии)
     "design": None,          # настройки редактора дизайна десктоп-интерфейса (JSON)
     "sounds": True,          # звуковые эффекты (пики/бупы)
     "floating_icon": True,   # плавающий значок реактора поверх окон

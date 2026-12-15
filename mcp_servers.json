@@ -1,0 +1,25 @@
+{
+  "servers": {
+    "ticktick": {
+      "url": "https://mcp.ticktick.com/", "auth": "oauth", "scope": "tasks:read tasks:write",
+      "read": ["filter_tasks", "list_undone_tasks_by_time_query", "search_task", "list_projects"],
+      "write": ["create_task", "complete_task", "delete_task"]
+    },
+    "telegram": {
+      "url": "http://127.0.0.1:8766/mcp",
+      "read": ["list_chats", "get_history", "search_contacts"],
+      "write": ["send_message"]
+    },
+    "whatsapp": {
+      "url": "http://127.0.0.1:8100/mcp",
+      "read": ["wa_unread", "wa_list_chats", "wa_get_messages"],
+      "write": ["wa_send"]
+    },
+    "mailru": {
+      "command": "~/.claude/mcp-servers/mailru-mcp/.venv/Scripts/python.exe", "args": ["main.py"],
+      "cwd": "~/.claude/mcp-servers/mailru-mcp",
+      "read": ["unread_summary", "search_mail", "read_mail"],
+      "write": ["send_mail"]
+    }
+  }
+}

@@ -25,6 +25,7 @@ import requests
 from config import (CALENDAR_FILE, CALENDAR_ICS_URLS, CALDAV_URL, CALDAV_USER,
                     CALDAV_PASSWORD)
 from core import registry
+from dialog import Question
 from timeparse import parse_when, prepare, WEEKDAY_NAMES
 
 ICS_CACHE_SEC = 900
@@ -197,7 +198,7 @@ def agenda_add(text):
     now = datetime.now()
     when = parse_when(text, now)
     if when is None:
-        return "Когда? Например: «добавь в календарь встречу завтра в 15:00»."
+        return Question("Когда? Например: «добавь в календарь встречу завтра в 15:00».", kind="time")
     title = when.rest
     for w in sorted(_ADD_WORDS, key=len, reverse=True):
         title = title.replace(w, " ")

@@ -15,6 +15,7 @@ import requests
 
 import core
 from core import registry
+from dialog import Question
 
 MAIL_URL = "https://e.mail.ru/inbox/"
 OZON_SEARCH = "https://www.ozon.ru/search/?text={}"
@@ -108,7 +109,7 @@ def open_first_link(text):
     global _last_query
     query = _strip(text, _FIRST_WORDS + _SEARCH_LEAD) or _last_query
     if not query:
-        return "Что найти?"
+        return Question("Что найти?")
     _last_query = query
     return open_first(query)
 
@@ -138,5 +139,5 @@ _ASK_WORDS = ["спроси у нейросети", "спроси у гигач�
 def ask_ai(text):
     question = _strip(text, _ASK_WORDS)
     if not question:
-        return "Что спросить?"
+        return Question("Что спросить?")
     return core.ai_answer(question)

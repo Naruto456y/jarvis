@@ -5,6 +5,7 @@ import pytest
 
 import commands
 import core
+import settings
 from core import handle_command
 
 
@@ -281,6 +282,7 @@ def test_vad_waits_for_command_after_bare_wake(monkeypatch):
 
 @pytest.mark.parametrize("phrase", ["стоп микрофон", "выключи микрофон", "перестань слушать"])
 def test_stop_microphone_phrase(phrase):
+    import settings
     from core import handle_command
     handle_command(phrase, "voice")
     assert settings.get("mic_muted") is True

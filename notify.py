@@ -9,7 +9,7 @@ import threading
 from config import MEDIA_DIR
 
 APP_NAME = "Кеша"
-ICON = MEDIA_DIR / "Kesha.ico"
+ICON = MEDIA_DIR / "Jarvis.ico"
 
 _listeners = []   # cb(title, message) — например, всплывашка в десктоп-UI
 enabled = True

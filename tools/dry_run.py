@@ -55,9 +55,14 @@ def _stub_everything(tmp):
     commands._set_volume = lambda *a, **k: True
     commands.PIL_AVAILABLE = False                 # скриншоты не сохраняем
     commands._gig = None
+    commands._close_exe_windows = lambda exe: 1    # иначе «закрой хром» закрыл бы настоящие окна
     commands.GIGACHAT_AVAILABLE = False
     utilities.set_mute = lambda on: True
-    from features import claude_agent
+    from features import claude_agent, yamusic
+    yamusic.click_play = yamusic.click_play_async = noop   # настоящих кликов по экрану нет
+    from brain import mcp_client
+    mcp_client.McpHub.call = mcp_client.McpHub.list_tools = noop      # настоящие MCP не трогаем
+    mcp_client.McpHub.available = lambda *a, **k: False
     claude_agent.ENABLED = False                   # без Клода и выученных команд
     import corrector
     corrector.use_file(tmp / "corrections.json")   # выученные исправления прогон не трогает

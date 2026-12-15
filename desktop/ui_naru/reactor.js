@@ -58,6 +58,17 @@ function _layer(cls, inner) {
   return `<div class="r-layer ${cls}"><svg viewBox="0 0 400 400">${inner}</svg></div>`;
 }
 
+// дуга с затухающим хвостом (голова — в конце, по часовой); рисуется один раз, крутит слой
+function _comet(r, from, sweep, width, cls, head) {
+  const at = a => `${(200 + r * Math.cos(a * Math.PI / 180)).toFixed(1)},${(200 + r * Math.sin(a * Math.PI / 180)).toFixed(1)}`;
+  const step = sweep / 10;
+  const tail = Array.from({ length: 10 }, (_, i) =>
+    `<path d="M${at(from + i * step)} A${r},${r} 0 0 1 ${at(from + (i + 1) * step)}" fill="none" class="r-${cls}-stroke"
+      stroke-width="${width}" opacity="${Math.pow((i + 1) / 10, 1.6).toFixed(2)}"/>`).join('');
+  const [x, y] = at(from + sweep).split(',');
+  return `<g filter="url(#softGlow)">${tail}${head ? `<circle cx="${x}" cy="${y}" r="${head}" class="r-core-fill"/>` : ''}</g>`;
+}
+
 function _reactorSVG() {
   const hexOf = delay => _HEX.filter((_, i) => _HEX_PHASE[i] === delay).map(([x, y]) =>
     `<g transform="translate(${x.toFixed(0)},${y.toFixed(0)})">` +
@@ -65,7 +76,7 @@ function _reactorSVG() {
   ).join('');
   const eq = Array.from({ length: 32 }, (_, i) =>
     `<g transform="rotate(${i * 11.25} 200 200)"><rect class="eq-bar" x="198" y="84" width="4" height="26" rx="2"
-      style="animation-delay:${((i * 7) % 13) * -0.09}s"/></g>`).join('');
+      style="animation-delay:${((i * 7) % 13) * -0.09}s;animation-duration:${0.3 + ((i * 5) % 7) * 0.045}s"/></g>`).join('');
   const sparks = Array.from({ length: 10 }, (_, i) =>
     `<g transform="rotate(${i * 36 + 13} 200 200)"><circle class="spark" cx="200" cy="140" r="3"
       style="animation-delay:${i * -0.17}s"/></g>`).join('');
@@ -91,10 +102,6 @@ function _reactorSVG() {
       <stop offset="60%" style="stop-color:var(--r-accent)"/>
       <stop offset="100%" style="stop-color:var(--r-main)"/>
     </radialGradient>
-    <linearGradient id="radarGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" style="stop-color:var(--r-main);stop-opacity:0"/>
-      <stop offset="100%" style="stop-color:var(--r-main);stop-opacity:.55"/>
-    </linearGradient>
     <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
       <feGaussianBlur stdDeviation="4" result="blur"/>
       <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
@@ -114,9 +121,9 @@ ${_layer('spin spin-b hex-blink hex-d0', hexOf(0))}
 ${_layer('spin spin-b hex-blink hex-d3', hexOf(0.3))}
 ${_layer('spin spin-b hex-blink hex-d6', hexOf(0.6))}
 ${_layer('r-static', `<circle class="r-dark-fill" cx="200" cy="200" r="115" opacity="0.95"/>`)}
-${_layer('fx-layer fx-radar spin spin-radar', `
-  <path d="M200,200 L200,88 A112,112 0 0,1 272,114 Z" fill="url(#radarGrad)"/>
-  <line x1="200" y1="200" x2="272" y2="114" class="r-main-stroke" stroke-width="2"/>`)}
+${_layer('fx-layer fx-radar spin spin-radar', _comet(114, 0, 140, 5, 'main', 4) + _comet(114, 180, 140, 5, 'main', 4))}
+${_layer('fx-layer fx-radar spin spin-radar2', `<g transform="matrix(-1 0 0 1 400 0)">${_comet(86, 30, 110, 3, 'accent', 3)}</g>
+  <circle class="r-accent-stroke" cx="200" cy="200" r="130" fill="none" stroke-width="6" stroke-dasharray="2 11.6" opacity="0.45"/>`)}
 ${_layer('fx-layer fx-eq', eq)}
 ${_layer('spin spin-b', `
   <circle class="r-accent-stroke" cx="200" cy="200" r="98" fill="none" stroke-width="5"
@@ -124,9 +131,9 @@ ${_layer('spin spin-b', `
 ${_layer('r-static', `
   <circle class="r-main-stroke" cx="200" cy="200" r="72" fill="none" stroke-width="5" filter="url(#softGlow)"/>
   <circle class="r-accent-stroke" cx="200" cy="200" r="62" fill="none" stroke-width="1.5" opacity="0.6"/>`)}
-${_layer('fx-layer fx-orbit spin spin-o1', `<circle cx="200" cy="65" r="6" class="r-accent-fill" filter="url(#softGlow)"/>`)}
-${_layer('fx-layer fx-orbit spin spin-o2', `<circle cx="200" cy="105" r="4" class="r-main-fill" filter="url(#softGlow)"/>`)}
-${_layer('fx-layer fx-orbit spin spin-o3', `<circle cx="200" cy="35" r="3.5" class="r-core-fill" filter="url(#softGlow)"/>`)}
+${_layer('fx-layer fx-orbit spin spin-o1', _comet(143, 200, 70, 3, 'accent', 5))}
+${_layer('fx-layer fx-orbit spin spin-o2', `<g transform="matrix(-1 0 0 1 400 0)">${_comet(99, 90, 60, 2.5, 'core', 3.5)}</g>`)}
+${_layer('fx-layer fx-orbit spin spin-o3', _comet(183, -40, 100, 2.5, 'main', 4))}
 ${_layer('fx-layer fx-sparks', sparks)}
 ${_layer('pulse-core', `
   <circle cx="200" cy="200" r="55" fill="url(#coreGrad)" filter="url(#softGlow)"/>
@@ -169,8 +176,8 @@ function _startEngine(el) {
   const stack = el.querySelector('.r-stack');   // «дыхание», пульс и мерцание — на весь реактор
   const q = c => Array.from(el.querySelectorAll('.' + c));
   // [элементы, во сколько раз быстрее шестерни, направление]
-  const spins = [[q('spin-a'), 1], [q('spin-b'), -1 / 1.36], [q('spin-radar'), 4],
-                 [q('spin-o1'), 6], [q('spin-o2'), -4], [q('spin-o3'), 3]];
+  const spins = [[q('spin-a'), 1], [q('spin-b'), -1 / 1.36], [q('spin-radar'), 3],
+                 [q('spin-radar2'), -2], [q('spin-o1'), 4], [q('spin-o2'), -5], [q('spin-o3'), 2]];
   // один оборот за 360 с при скорости 1: playbackRate = градусов в секунду
   const spinAnims = [];
   spins.forEach(([els, mul]) => els.forEach(e => {

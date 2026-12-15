@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 import core
 from config import REMINDERS_FILE
 from core import registry
+from dialog import Question
 from timeparse import parse_when, parse_duration, say_duration, say_moment
 
 MISSED_GRACE = timedelta(hours=12)   # пропущенные (ПК был выключен) старше — не напоминаем
@@ -216,7 +217,7 @@ def add_reminder(text):
     now = datetime.now()
     when = parse_when(text, now)
     if when is None:
-        return "Когда напомнить? Например: «напомни через 20 минут выключить плиту»."
+        return Question("Когда напомнить? Например: «напомни через 20 минут выключить плиту».", kind="time")
     if when.dt <= now:
         return "Это время уже прошло."
     task = _strip(when.rest, _REMIND_WORDS)
@@ -233,7 +234,7 @@ def add_alarm(text):
     now = datetime.now()
     when = parse_when(text, now, prefer_morning=True)
     if when is None:
-        return "На какое время поставить будильник? Например: «разбуди меня в 7»."
+        return Question("На какое время поставить будильник? Например: «разбуди меня в 7».", kind="time")
     note = _strip(when.rest, _ALARM_WORDS)
     store.add("alarm", when.dt, note, core.current_source())
     start()
@@ -246,7 +247,7 @@ def add_timer(text):
     """Таймер: «таймер на 5 минут» (голое число — минуты)."""
     seconds = parse_duration(text)
     if seconds <= 0:
-        return "На сколько минут?"
+        return Question("На сколько минут?", kind="time", template="{phrase} на {answer}")
     store.add("timer", datetime.now() + timedelta(seconds=seconds), "",
               core.current_source(), duration=seconds)
     start()

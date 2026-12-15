@@ -20,6 +20,7 @@ from rapidfuzz import fuzz, process
 
 from config import OBSIDIAN_VAULT
 from core import registry, ask_yes_no
+from dialog import Question
 
 VAULT = Path(OBSIDIAN_VAULT)
 INBOX_NOTE = "00 Главное/Входящие.md"
@@ -144,7 +145,7 @@ def obsidian_add(text):
         return _off()
     body = _body(text, _ADD)
     if not body:
-        return "Что записать в Obsidian?"
+        return Question("Что записать в Obsidian?")
     append_line(VAULT / INBOX_NOTE, body)
     return "Записал в Obsidian."
 
@@ -155,7 +156,7 @@ def obsidian_idea(text):
         return None                     # без хранилища — обычная заметка
     body = _body(text, _IDEA)
     if not body:
-        return "Какую идею записать?"
+        return Question("Какую идею записать?")
     note = find_note(IDEAS_NOTE) or (VAULT / INBOX_NOTE).with_name(IDEAS_NOTE + ".md")
     append_line(note, f"{body} ({datetime.now():%d.%m.%Y})", dated=False)
     return "Идею записал."
@@ -167,7 +168,7 @@ def obsidian_search(text):
         return _off()
     query = _body(text, _SEARCH)
     if not query:
-        return "Что найти в заметках?"
+        return Question("Что найти в заметках?")
     hits = search(query)
     if not hits:
         return f"В заметках про «{query}» ничего нет."
@@ -177,10 +178,9 @@ def obsidian_search(text):
     def yes():
         open_note(first)
         return f"Открываю «{first.stem}»."
-    ask_yes_no(yes)
     if len(hits) == 1:
-        return f"Нашёл в заметке «{first.stem}». Открыть?"
-    return f"Нашёл в заметках: {names}. Открыть первую?"
+        return Question(f"Нашёл в заметке «{first.stem}». Открыть?", kind="yes_no", on_answer=lambda _y: yes())
+    return Question(f"Нашёл в заметках: {names}. Открыть первую?", kind="yes_no", on_answer=lambda _y: yes())
 
 
 @registry.command(_OPEN, "Открыть заметку Obsidian", "Obsidian", priority=12)
@@ -189,7 +189,7 @@ def obsidian_open(text):
         return _off()
     name = _body(text, _OPEN)
     if not name:
-        return "Какую заметку открыть?"
+        return Question("Какую заметку открыть?")
     note = find_note(name) or next(iter(search(name, 1)), None)
     if note is None:
         return f"Не нашёл заметку «{name}»."
@@ -203,7 +203,7 @@ def obsidian_read(text):
         return _off()
     name = _body(text, _READ)
     if not name:
-        return "Какую заметку прочитать?"
+        return Question("Какую заметку прочитать?")
     note = find_note(name) or next(iter(search(name, 1)), None)
     if note is None:
         return f"Не нашёл заметку «{name}»."

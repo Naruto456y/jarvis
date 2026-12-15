@@ -18,6 +18,7 @@ import requests
 from config import (TELEGRAM_TOKEN, TELEGRAM_CONTACTS, TELEGRAM_ALLOWED_IDS,
                     TELEGRAM_USERS_FILE)
 from core import registry
+from dialog import Question
 
 API = "https://api.telegram.org/bot{token}/sendMessage"
 _lock = threading.Lock()
@@ -126,7 +127,7 @@ def send_message(text):
         return None   # «открой телеграм» и т.п. — не наше
     parsed = parse(text)
     if parsed is None:
-        return "Кому и что написать? Например: «напиши маме в телеграм, что я дома»."
+        return Question("Кому и что написать? Например: «напиши маме в телеграм, что я дома».")
     who, message = parsed
     found = resolve(who)
     if found is None:

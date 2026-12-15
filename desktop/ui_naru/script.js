@@ -379,6 +379,7 @@ let curState = 'IDLE', curText = '';
 
 function onState(state, text) {
   if (!REACTOR_LABELS[state]) state = 'IDLE';
+  if (state === 'WAKE') state = 'LISTENING';   // отдельного вида у «слышу» нет
   curState = state; curText = text;
   const r = document.getElementById('reactor');
   const s = document.getElementById('statusBar');
@@ -397,7 +398,7 @@ function onState(state, text) {
 const uiSettings = {};
 function onSetting(key, value) {
   uiSettings[key] = value;
-  if (key === 'design' && !PREVIEW && !window.NARU_LOCK) {
+  if (key === 'design' && !PREVIEW) {
     let d = value; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
     if (d) applyDesign(d);
   }
@@ -457,4 +458,7 @@ window.addEventListener('load', function () {
     if (PREVIEW && e.data && e.data.kesha_design) applyDesign(e.data.kesha_design);
   });
   if (!PREVIEW) setTimeout(initBridge, 200);
+  else fetch('/api/settings').then(r => r.json()).then(j => {
+    if (j.reactor_naru) { REACTOR_CFG = reactorConfig(j.reactor_naru); onState(curState, curText); }
+  }).catch(() => {});
 });

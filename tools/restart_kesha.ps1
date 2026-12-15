@@ -1,7 +1,18 @@
-# Хук Claude Code: после правки файла проекта перезапускает Кешу.
+﻿# Хук Claude Code: перезапускает Кешу, если код изменился.
+# Stop (конец ответа): есть файлы новее отметки прошлого перезапуска, чем бы их ни правили.
+# Ручной вызов / wake_switch.py: на входе {"tool_input":{"file_path":...}}.
 $raw = [Console]::In.ReadToEnd()
 try { $p = ($raw | ConvertFrom-Json).tool_input.file_path } catch { $p = "" }
 $root = "C:\Users\Yusuf\Programming\Python\projects\kesha"
+$stamp = "$root\data\.restart_stamp"
+
+if (-not $p) {
+    $since = if (Test-Path $stamp) { (Get-Item $stamp).LastWriteTime } else { [datetime]::MinValue }
+    $files = @(Get-ChildItem $root -File) + @("alice_skill", "brain", "desktop", "features", "telegram_bot", "voice", "website" |
+        ForEach-Object { Get-ChildItem "$root\$_" -Recurse -File -ErrorAction SilentlyContinue })
+    $p = $files | Where-Object { $_.Extension -in ".py", ".js", ".css", ".html", ".json" -and $_.LastWriteTime -gt $since } |
+        Select-Object -First 1 -ExpandProperty FullName
+}
 if (-not $p -or -not $p.Replace("/", "\").StartsWith($root, "OrdinalIgnoreCase")) { exit 0 }
 if ($p -match "\\(tests|docs|\.claude)\\|\.md$|\.txt$") { exit 0 }
 
@@ -11,4 +22,5 @@ Get-CimInstance Win32_Process -Filter "Name like 'python%'" |
 Start-Sleep -Milliseconds 800
 Start-Process "C:\Users\Yusuf\AppData\Local\Programs\Python\Python313\pythonw.exe" `
     -ArgumentList "`"$root\main.py`"" -WorkingDirectory $root
+Set-Content $stamp "" -Encoding ascii
 exit 0

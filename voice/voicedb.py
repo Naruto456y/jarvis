@@ -25,10 +25,10 @@ from pathlib import Path
 import numpy as np
 
 import settings
-from config import DATA_DIR
+from config import DATA_DIR, WAKE
 
 RATE = 16000
-DB_DIR = DATA_DIR / "voice_db"
+DB_DIR = DATA_DIR / WAKE["voice_db"]          # записи разных слов не смешиваем
 MAX_MB = 1500                 # больше — удаляем самые старые записи
 NEG_PER_HOUR = 30             # «не Кеша» при включённом видео сыплются десятками — ограничиваем
 MIN_SEC = 0.3
