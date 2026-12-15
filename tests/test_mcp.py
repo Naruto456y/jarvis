@@ -62,7 +62,7 @@ async def _close(conn):
 
 def test_config_file_is_secret_free_and_lists_the_four_servers():
     cfg = mcp_client.load_config()
-    assert set(cfg) == {"ticktick", "telegram", "whatsapp", "mailru"}
+    assert set(cfg) == {"ticktick", "telegram", "whatsapp", "mailru", "max"}
     text = Path(mcp_client.config.MCP_SERVERS_FILE).read_text(encoding="utf-8").lower()
     assert "token" not in text and "password" not in text and "secret" not in text
     assert cfg["ticktick"]["url"] == "https://mcp.ticktick.com/" and cfg["ticktick"]["auth"] == "oauth"
@@ -196,7 +196,7 @@ def test_news_whatsapp_and_all_at_once(fake_hub, fake_llm):
     llm.mark_up() if hasattr(llm, "mark_up") else llm._avail.update(until=0.0)
     fake_llm.say("Всего понемногу.")
     assert handle_command("кеша что нового", "voice") == "Всего понемногу."
-    assert {c[0] for c in fake_hub.calls} == {"mailru", "telegram", "whatsapp"} and fake_hub.sent() == []
+    assert {c[0] for c in fake_hub.calls} == {"mailru", "telegram", "whatsapp", "max"} and fake_hub.sent() == []
 
 
 def test_news_without_wake_word_reads_nothing(fake_hub):
@@ -214,3 +214,20 @@ def test_mcp_package_missing_is_spoken(monkeypatch, fake_hub):
     fake_hub.responses[("mailru", "unread_summary")] = McpError("нет пакета mcp, поставь: pip install \"mcp<2\"")
     r = handle_command("кеша что нового на почте", "voice")
     assert "нет пакета mcp" in r
+
+
+def test_ui_config_enable_add(tmp_path, monkeypatch):
+    """Раздел MCP в окне: выключить/включить, добавить сервер (без разрешённых инструментов)."""
+    import json
+    from brain import mcp_client as mc
+    f = tmp_path / "s.json"
+    f.write_text(json.dumps({"servers": {"a": {"command": "x", "read": ["r"], "write": []}}}), encoding="utf-8")
+    monkeypatch.setattr(mc.config, "MCP_SERVERS_FILE", str(f))
+    assert mc.set_enabled("a", False) and mc.load_config()["a"]["enabled"] is False
+    assert not mc.hub.available("a")
+    assert mc.set_enabled("a", True) and "enabled" not in mc.load_config()["a"]
+    assert not mc.set_enabled("нет", False)
+    assert mc.add_server("My_srv", "python", 'server.py --port 1') == ""
+    new = mc.load_config()["my_srv"]
+    assert new["args"] == ["server.py", "--port", "1"] and new["read"] == [] and new["write"] == []
+    assert mc.add_server("my_srv", "python") and mc.add_server("плохо имя", "x") and mc.add_server("ok", " ")

@@ -64,7 +64,7 @@ def test_max_send_and_call(fake):
 
 
 @pytest.mark.parametrize("phrase,cmd", [
-    ("напиши папе в вотсап привет", "chat_message"), ("напиши саше в максе привет", "chat_message"),
+    ("напиши папе в вотсап привет", "chat_message"), ("открой макс", "open_max"), ("напиши саше в максе привет", "chat_message"),
     ("позвони саше в максе", "chat_message"), ("прочитай последнее от мамы", "chat_last"),
     ("что нового в максе", "news_max"), ("что у меня в тиктике", "list_notes"),
 ])
