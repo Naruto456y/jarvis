@@ -1189,6 +1189,70 @@ def open_browser(text):
     return "Браузер открыт"
 
 
+_YA_BROWSER = r"C:\Program Files\Yandex\YandexBrowser\Application\browser.exe"
+_YA_WEBAPPS = os.path.expandvars(r"%LOCALAPPDATA%\Yandex\YandexBrowser\User Data\Default\Web Applications")
+_WEBAPPS = {            # ключ -> (название, адрес, если веб-приложение не установлено)
+    "max": ("Max", "https://web.max.ru"),
+    "ticktick": ("TickTick", "https://ticktick.com/webapp"),
+}
+
+
+def _webapp_id(name):
+    """id веб-приложения Яндекс Браузера: в папке _crx_<id> лежит значок «<Название>.ico». None, если не установлено."""
+    try:
+        for d in os.listdir(_YA_WEBAPPS):
+            if d.startswith("_crx_") and any(f.lower() == name.lower() + ".ico"
+                                             for f in os.listdir(os.path.join(_YA_WEBAPPS, d))):
+                return d[5:]
+    except OSError:
+        pass
+    return None
+
+
+def _open_webapp(key):
+    """Открыть сайт как веб-приложение Яндекс Браузера (окно без вкладок); уже открыто — вывести вперёд."""
+    title, url = _WEBAPPS[key]
+    app_id = _webapp_id(title)
+    if app_id:
+        try:
+            if _focus_existing_browser(app_id):
+                return f"{title} открыт"
+        except Exception:
+            pass
+    arg = f"--app-id={app_id}" if app_id else f"--app={url}"
+    try:
+        subprocess.Popen([_YA_BROWSER, "--profile-directory=Default", arg])
+    except OSError:
+        webbrowser.open(url)
+    return f"Открываю {title}"
+
+
+_OPEN_VERBS = ["открой", "запусти", "включи", "зайди в", "покажи", "открыть"]
+
+
+def _open_phrases(names):
+    return [f"{v} {n}" for v in _OPEN_VERBS for n in names]
+
+
+@registry.command(
+    _open_phrases(["макс", "max", "мессенджер макс", "мессенджер max", "макс мессенджер", "мах", "мессенджер мах",
+                   "макса", "мессенджер макса"]),
+    "Открыть мессенджер Max как приложение", "Система", priority=6,
+)
+def open_max(text):
+    return _open_webapp("max")
+
+
+@registry.command(
+    _open_phrases(["тиктик", "тик тик", "ticktick", "tick tick", "тик так", "тек тик", "тиктек", "тик тек",
+                   "тик ток задачи", "тик ток список дел", "тик ток дела", "тикток задачи", "тикток дела",
+                   "задачи тиктик", "задачи тик тик", "список дел тиктик", "приложение тиктик"]),
+    "Открыть TickTick как приложение", "Система", priority=6,
+)
+def open_ticktick(text):
+    return _open_webapp("ticktick")
+
+
 @registry.command(
     ["открой вс код", "открой visual studio code", "открой vs code", "открой визуалку",
      "запусти вс код", "запусти vs code", "запусти visual studio code",
