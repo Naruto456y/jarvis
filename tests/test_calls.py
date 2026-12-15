@@ -24,13 +24,23 @@ class FakeBg:
 def env(monkeypatch, tmp_path):
     f = tmp_path / "c.json"
     f.write_text(json.dumps({"мама": {"phone": "+7 900 111-22-33", "aliases": ["мамуля"], "wa_name": "Мама"},
-                             "безномера": {}}), encoding="utf-8")
+                             "безномера": {},
+                             "дедушка по папе": {"phone": "+79000000002"},
+                             "дедушка по маме": {"phone": "+79000000003", "aliases": ["дед по маме"]},
+                             "бабушка": {"phone": "+79000000004", "aliases": ["бабушка по маме"]},
+                             "дядя руслан": {"phone": "+79000000005"},
+                             "джоскун эми": {"phone": "+79000000006"},
+                             "юсуф гусейнов": {"phone": "+79000000007"},
+                             "дарья дмитриевна": {"phone": "+79000000008"}}), encoding="utf-8")
     monkeypatch.setattr(contacts, "PATH", f)
     bg, opened = FakeBg(), []
+    titles = {"79000000002": "Дедушка по папе", "79000000003": "дедушка по маме", "79000000004": "Бабушка 🌸",
+              "79000000005": "Дядя Руслан", "79000000006": "Джоскун Эми", "79000000007": "Юсуф Гусейнов",
+              "79000000008": "Дарья Дмитриевна"}
     monkeypatch.setattr(calls, "_bg", lambda: bg)
     monkeypatch.setattr(calls.os, "startfile", opened.append, raising=False)
     monkeypatch.setattr(calls, "current_woke", lambda: True)
-    monkeypatch.setattr(calls, "_open_chat_title", lambda hwnd: "Мама 💝")
+    monkeypatch.setattr(calls, "_open_chat_title", lambda hwnd: titles.get(opened[-1].rsplit("=", 1)[-1], "Мама 💝"))
     monkeypatch.setattr(calls.time, "sleep", lambda s: None)
     monkeypatch.setattr(calls, "_async", lambda fn, *a: setattr(bg, "result", fn(*a)))
     bg.opened = opened
@@ -82,3 +92,39 @@ def test_phrases_route_to_our_commands():
     for phrase, name in [("позвони маме", "call_contact"), ("набери маме в вотсап", "call_contact"),
                          ("открой чат с мамой", "open_contact_chat")]:
         assert next(core._matching(phrase))["name"] == name
+
+
+@pytest.mark.parametrize("phrase,phone,reply", [
+    ("позвони дедушке по папе", "79000000002", "Звоню дедушке по папе в Вотсап"),
+    ("позвони дедушке по маме", "79000000003", "Звоню дедушке по маме в Вотсап"),
+    ("позвони деду по маме в вотсап", "79000000003", "Звоню деду по маме в Вотсап"),
+    ("набери бабушке по маме", "79000000004", "Звоню бабушке по маме в Вотсап"),
+    ("позвони дяде руслану", "79000000005", "Звоню дяде Руслану в Вотсап"),
+    ("позвони джоскун эми", "79000000006", "Звоню Джоскун Эми в Вотсап"),
+    ("позвони юсуфу гусейнову", "79000000007", "Звоню Юсуфу Гусейнову в Вотсап"),
+    ("позвони дарье дмитриевне", "79000000008", "Звоню Дарье Дмитриевне в Вотсап"),
+])
+def test_multiword_names_wa(env, phrase, phone, reply):
+    assert calls.call_contact(phrase) == reply + "."
+    assert env.opened == [f"whatsapp://send?phone={phone}"]
+
+
+def test_multiword_tail_is_not_confused_with_name(env):
+    assert calls.call_contact("позвони дедушке по папе по телефону") == "Звоню дедушке по папе с телефона."
+    assert env.opened == ["tel:+79000000002"]
+    assert calls.call_contact("позвони дедушке по маме с телефона") == "Звоню дедушке по маме с телефона."
+    assert env.opened[-1] == "tel:+79000000003"
+
+
+@pytest.mark.parametrize("phrase,phone,reply", [
+    ("открой чат с дядей русланом", "79000000005", "Открываю чат с дядей Русланом."),
+    ("зайди в чат дедушки по папе", "79000000002", "Открываю чат дедушки по папе."),
+    ("открой чат с мамой", "79001112233", "Открываю чат с мамой."),
+])
+def test_multiword_open_chat(env, phrase, phone, reply):
+    assert calls.open_contact_chat(phrase) == reply
+    assert env.opened == [f"whatsapp://send?phone={phone}"]
+
+
+def test_four_words_is_not_a_name(env):
+    assert calls.call_contact("позвони дедушке по папе пожалуйста срочно") is None

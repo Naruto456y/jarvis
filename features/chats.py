@@ -91,7 +91,11 @@ def detect(text):
 
 def find_chat(key, name):
     """-> (ссылка на чат для сервера, как зовут) или None."""
+    from features import contacts
     forms = _forms(name)
+    known = contacts.lookup(name)
+    if known:
+        forms += [f for f in [known[0]] + [_norm(a) for a in known[1].get("aliases", [])] if f not in forms]
     pool = []
     for form in forms:
         try:
@@ -159,7 +163,9 @@ def parse(text, key):
     words = t.replace(",", " ").replace(":", " ").split()
     if len(words) < 2:
         return None
-    who, rest = words[0], words[1:]
+    from features import contacts
+    n = next((n for n in (3, 2) if len(words) > n and contacts.lookup(" ".join(words[:n]))), 1)
+    who, rest = " ".join(words[:n]), words[n:]
     while rest and rest[0] in _FILLER:
         rest.pop(0)
     return (who, " ".join(rest)) if rest else None
@@ -216,10 +222,14 @@ def _send_safe(key, ref, message):
 def chat_last(text):
     if not current_woke():
         return None
-    m = re.search(r"(?:\bот|написал[аи]?|пишет)\s+(\w+)", text)
+    from features import contacts
+    clean = _CHANNEL_RE[detect(text)].sub(" ", text) if detect(text) else text
+    m = re.search(r"(?:\bот|написал[аи]?|пишет)\s+((?:\w+\s*){1,3})", clean)
     if not m:
         return None
-    who = m.group(1)
+    words = m.group(1).split()
+    n = next((n for n in (3, 2) if len(words) >= n and contacts.lookup(" ".join(words[:n]))), 1)
+    who = " ".join(words[:n])
     keys = [detect(text)] if detect(text) else list(NAMES)
     mark_private()
     for key in keys:

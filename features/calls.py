@@ -23,8 +23,9 @@ PHONE_BUTTONS = ("Вызов", "Позвонить", "Call", "Набрать")
 PHONE_WINDOW = "Связь с телефоном"
 
 _VERB = r"(?:позвони|набери|позвонить)"
-_CALL = re.compile(rf"^(?:ну\s+)?{_VERB}\s+(?:на\s+номер\s+)?(\w+)(?:\s+(в\s+вот?сап\w*|в\s+ват?сап\w*|в\s+вацап\w*|по\s+телефону|с\s+телефона))?[\s.!]*$")
-_CHAT = re.compile(r"^(?:открой|покажи|зайди\s+в|открыть)\s+чат\s+(?:с\s+)?(\w+)(?:\s+в\s+\w+)?[\s.!]*$")
+# имя - до 3 слов; хвост «по телефону / с телефона / в вотсап» отделяется только в самом конце («по папе» - часть имени)
+_CALL = re.compile(rf"^(?:ну\s+)?{_VERB}\s+(?:на\s+номер\s+)?(\w+(?:\s+\w+){{0,2}}?)(?:\s+(в\s+вот?сап\w*|в\s+ват?сап\w*|в\s+вацап\w*|по\s+телефону|с\s+телефона))?[\s.!]*$")
+_CHAT = re.compile(r"^(?:открой|покажи|зайди\s+в|открыть)\s+чат\s+(с\s+)?(\w+(?:\s+\w+){0,2}?)(?:\s+в\s+(?:вот?сап\w*|ват?сап\w*|вацап\w*))?[\s.!]*$")
 
 
 def _bg():
@@ -127,14 +128,15 @@ def call_contact(text):
     m = _CALL.match(" ".join(text.lower().split()))
     if not m or not current_woke():
         return None
+    said = contacts.say_name(m.group(1))
     key, entry, err = _who(m.group(1))
     if err:
         return err
     if m.group(2) and ("телефон" in m.group(2)):
         _async(_phone_call, entry)
-        return f"Звоню {key} с телефона."
+        return f"Звоню {said} с телефона."
     _async(_wa_call, key, entry)
-    return f"Звоню {key} в Вотсап."
+    return f"Звоню {said} в Вотсап."
 
 
 @registry.command(["открой чат", "покажи чат", "зайди в чат", "открыть чат"], "Открыть чат WhatsApp с контактом",
@@ -143,8 +145,8 @@ def open_contact_chat(text):
     m = _CHAT.match(" ".join(text.lower().split()))
     if not m or not current_woke():
         return None
-    key, entry, err = _who(m.group(1))
+    key, entry, err = _who(m.group(2))
     if err:
         return err
     _open_chat(entry)
-    return f"Открываю чат {key}."
+    return f"Открываю чат {m.group(1) or ''}{contacts.say_name(m.group(2))}."

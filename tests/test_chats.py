@@ -72,3 +72,20 @@ def test_max_send_and_call(fake):
 ])
 def test_phrases(phrase, cmd):
     assert next(core._matching(phrase))["name"] == cmd
+
+
+def test_multiword_contacts_in_chats(fake, tmp_path, monkeypatch):
+    import json
+    f = tmp_path / "c.json"
+    f.write_text(json.dumps({"дедушка по папе": {"phone": "+79000000002"}, "дядя руслан": {"phone": "+79000000005"}}),
+                 encoding="utf-8")
+    monkeypatch.setattr(contacts, "PATH", f)
+    assert chats.parse("напиши дяде руслану в вотсап привет", "whatsapp") == ("дяде руслану", "привет")
+    assert chats.parse("напиши дедушке по папе в вотсап что скоро буду", "whatsapp") == ("дедушке по папе", "скоро буду")
+    assert chats.find_chat("whatsapp", "дедушке по папе")[0] == "79000000002@s.whatsapp.net"
+    q = chats.chat_message("напиши дяде руслану в вотсап привет")
+    assert q.kind == "yes_no" and "привет" in q.lower() or "Привет" in q
+    q.on_answer(True)
+    assert ("whatsapp", "wa_send", {"to": "79000000005@s.whatsapp.net", "text": "Привет"}) in fake.calls
+    chats.chat_last("прочитай последнее от дедушки по папе в вотсапе")
+    assert ("whatsapp", "wa_get_messages", {"chat": "79000000002@s.whatsapp.net", "limit": 3}) in fake.calls
