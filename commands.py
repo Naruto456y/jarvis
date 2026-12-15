@@ -171,21 +171,42 @@ _TR_RU = ["переведи на русский язык", "переведи н�
 _TIMER_WORDS = ["поставь таймер на", "поставь таймер", "заведи таймер на", "заведи таймер",
                 "включи таймер на", "включи таймер", "запусти таймер на", "запусти таймер",
                 "засеки время", "засеки", "таймер на", "таймер"]
-_LIGHT_ON = ["включи лампу", "включи свет", "включи светильник", "включи лампочку",
-             "включи освещение", "включи верхний свет", "зажги свет", "зажги лампу",
-             "зажги лампочку", "зажги светильник", "дай свет"]
-_LIGHT_OFF = ["выключи лампу", "выключи свет", "выключи светильник", "выключи лампочку",
-              "выключи освещение", "погаси свет", "погаси лампу", "погаси лампочку",
-              "погаси светильник", "убери свет", "выруби свет", "потуши свет", "отключи свет"]
+_ON_VERBS = ["включи", "зажги"]       # «вруби» nlu и так превращает в «включи»
+_OFF_VERBS = ["выключи", "погаси", "выруби", "потуши", "отключи"]
+# что гасим/зажигаем: свет, лампы по именам из дома Юсуфа (Саске, Сакура, «Верхний свет»), «все лампы»
+_LIGHT_OBJ = ["свет", "лампу", "лампочку", "светильник", "освещение", "подсветку", "весь свет", "все лампы",
+              "верхний свет", "саске", "саску", "сакуру", "сакура", "шаринган"]
+_LIGHT_ON = [f"{v} {o}" for v in _ON_VERBS for o in _LIGHT_OBJ] + ["дай свет"]
+_LIGHT_OFF = [f"{v} {o}" for v in _OFF_VERBS for o in _LIGHT_OBJ] + ["убери свет"]
 _BRIGHT = ["поставь яркость", "установи яркость", "сделай яркость", "выставь яркость",
-           "измени яркость", "яркость на", "яркость"]
+           "измени яркость", "яркость на", "яркость", "яркость света"]
+_BRIGHT_REL = ["сделай свет ярче", "сделай ярче", "свет ярче", "ярче свет", "поярче", "сделай поярче",
+               "прибавь свет", "добавь света", "добавь свет", "прибавь яркость", "увеличь яркость",
+               "сделай светлее", "сделай посветлее", "посветлее", "яркость побольше",
+               "сделай свет темнее", "сделай темнее", "свет темнее", "сделай потемнее", "потемнее",
+               "убавь свет", "убавь яркость", "уменьши яркость", "сделай тусклее", "потусклее",
+               "яркость поменьше", "сделай свет тусклее"]
 _TEMP = ["поставь цветовую температуру", "установи цветовую температуру",
          "выставь цветовую температуру", "поставь температуру света",
          "выставь температуру света", "цветовая температура", "цветовую температуру",
          "температура света", "температуру света"]
+_TEMP_WORDS = ["теплый свет", "тёплый свет", "холодный свет", "нейтральный свет", "дневной свет", "белый свет",
+               "сделай свет теплее", "сделай теплее", "свет теплее", "потеплее", "сделай свет холоднее",
+               "сделай холоднее", "свет холоднее", "похолоднее", "сделай свет теплым", "сделай свет тёплым",
+               "сделай свет холодным", "сделай свет нейтральным", "сделай свет дневным"]
+_SCENE_WORDS = ["включи сцену", "поставь сцену", "сделай сцену", "сцена света", "сцену света", "режим света",
+                "световой режим", "цветовая сцена", "цветовую сцену", "сцена на лампе"]
+_SCENARIO_RUN = ["запусти сценарий", "включи сценарий", "активируй сценарий", "выполни сценарий", "сценарий",
+                 "запусти сценарий умного дома"]
+_SCENARIO_LIST = ["какие сценарии", "список сценариев", "мои сценарии", "покажи сценарии", "какие есть сценарии"]
 _STATUS = ["статус лампы", "статус света", "статус светильника", "состояние лампы",
            "состояние света", "горит ли свет", "горит ли лампа", "включен ли свет",
-           "включён ли свет", "включена ли лампа", "свет горит", "лампа горит"]
+           "включён ли свет", "включена ли лампа", "свет горит", "лампа горит", "горит ли", "включена ли",
+           "включен ли", "включён ли"]
+_HOME_OVERVIEW = ["что включено дома", "что включено в доме", "что дома включено", "что горит",
+                  "что горит дома", "какой свет включен", "какой свет включён", "что включено",
+                  "состояние дома", "состояние умного дома", "статус дома", "статус умного дома",
+                  "что в умном доме", "что с умным домом", "что с домом", "обзор дома"]
 
 
 # ============================================================
@@ -1257,8 +1278,7 @@ def open_max(text):
 
 @registry.command(
     _open_phrases(["тиктик", "тик тик", "ticktick", "tick tick", "тик так", "тек тик", "тиктек", "тик тек",
-                   "тик ток задачи", "тик ток список дел", "тик ток дела", "тикток задачи", "тикток дела",
-                   "задачи тиктик", "задачи тик тик", "список дел тиктик", "приложение тиктик"]),
+                   "тик ток задачи", "тикток задачи", "задачи тиктик", "задачи тик тик", "приложение тиктик"]),
     "Открыть TickTick как приложение", "Система", priority=6,
 )
 def open_ticktick(text):
@@ -1866,57 +1886,41 @@ def take_selfie(text):
 #  УМНЫЙ ДОМ (Яндекс)
 # ============================================================
 
-_HOME_MODULE_PATH = r"C:\Users\Yusuf\Programming\Python\libraries\yandex_smart_home\yandex_smart_home.py"
-_DEFAULT_LIGHT = "Саске"
-_home_instance = None
+import smarthome
 
 
-def _get_home():
-    global _home_instance
-    if _home_instance is not None:
-        return _home_instance
+def _home_call(fn):
+    """Выполнить действие с умным домом: понятные ответы вместо исключений."""
     try:
-        import importlib.util as _ilu
-        import os as _os
-        if not _os.path.exists(_HOME_MODULE_PATH):
-            print(f"[smarthome] файл не найден: {_HOME_MODULE_PATH}")
-            return None
-        spec = _ilu.spec_from_file_location("yandex_smart_home", _HOME_MODULE_PATH)
-        if spec is None or spec.loader is None:
-            print("[smarthome] не удалось создать spec")
-            return None
-        mod = _ilu.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        _home_instance = mod.SmartHome()
-        return _home_instance
+        return fn()
+    except smarthome.SmartHomeUnavailable as e:
+        print(f"[smarthome] {e}")
+        return "Умный дом сейчас недоступен: нет связи с Яндексом"
     except Exception as e:
-        print(f"[smarthome] не удалось загрузить модуль: {e}")
-        return None
+        print(f"[smarthome] {e}")
+        return f"Не получилось: {str(e).splitlines()[0] if str(e) else type(e).__name__}"
 
 
-_DEVICE_STOP = {
-    "лампу", "лампочку", "светильник", "устройство", "свет", "освещение",
-    "включи", "выключи", "зажги", "погаси", "на", "у", "для", "пожалуйста",
-    "верхний", "поставь", "установи", "сделай", "выставь", "измени",
-}
+def _target(text):
+    """(дом, название, устройства) для фразы или ответ-строка, если цель не нашлась."""
+    home = smarthome.get_home()
+    pw = smarthome.phrase_words(text)
+    hit = smarthome.resolve(home._data, pw)
+    if hit is None:
+        names = ", ".join(d["name"] for d in smarthome.lights(home._data))
+        return f"Не нашёл «{' '.join(pw)}» в умном доме. Лампы: {names}"
+    return (home, *hit)
 
 
-def _extract_device(text, triggers, numeric=False):
-    """Имя устройства из фразы: убираем триггеры и служебные слова
-    (по словам, а не по буквам — иначе «Руслан» превращается в «Р слан»).
-    numeric=True — число (яркость, температура) тоже не часть имени."""
-    t = text.lower().strip()
-    for tr in sorted(triggers, key=len, reverse=True):
-        t = t.replace(tr, " ")
-    words = [w for w in t.split()
-             if w not in _DEVICE_STOP and not (numeric and w.isdigit())]
-    return " ".join(words)
-
-
-def _resolve_device(name):
-    if not name:
-        return _DEFAULT_LIGHT
-    return name[0].upper() + name[1:]
+def _act(text, what, value, ok, relative=False):
+    got = _target(text)
+    if isinstance(got, str):
+        return got
+    home, title, devices = got
+    done, skipped = smarthome.send(home, devices, what, value, relative)
+    if not done:
+        return f"{title} так не умеет"
+    return ok.format(title=title) + (f" ({', '.join(skipped)} не умеет)" if skipped else "")
 
 
 @registry.command(
@@ -1924,16 +1928,7 @@ def _resolve_device(name):
     "Умный дом: включить", "Умный дом", priority=8,
 )
 def light_on(text):
-    home = _get_home()
-    if home is None:
-        return "Модуль умного дома недоступен"
-    triggers = _LIGHT_ON
-    device = _resolve_device(_extract_device(text, triggers))
-    try:
-        home.device(device).turn_on()
-        return f"Включаю {device}"
-    except Exception as e:
-        return f"Не удалось включить {device}: {e}"
+    return _home_call(lambda: _act(text, "on", True, "Включаю {title}"))
 
 
 @registry.command(
@@ -1941,16 +1936,7 @@ def light_on(text):
     "Умный дом: выключить", "Умный дом", priority=8,
 )
 def light_off(text):
-    home = _get_home()
-    if home is None:
-        return "Модуль умного дома недоступен"
-    triggers = _LIGHT_OFF
-    device = _resolve_device(_extract_device(text, triggers))
-    try:
-        home.device(device).turn_off()
-        return f"Выключаю {device}"
-    except Exception as e:
-        return f"Не удалось выключить {device}: {e}"
+    return _home_call(lambda: _act(text, "on", False, "Выключаю {title}"))
 
 
 @registry.command(
@@ -1958,22 +1944,37 @@ def light_off(text):
     "Умный дом: яркость", "Умный дом", priority=8, followup="яркость {arg}",
 )
 def light_brightness(text):
-    home = _get_home()
-    if home is None:
-        return "Модуль умного дома недоступен"
-
     digits = "".join(filter(str.isdigit, text))
-    if not digits:
+    if digits:
+        value = max(1, min(100, int(digits)))
+    elif re.search(r"максим|полн", text):
+        value = 100
+    elif re.search(r"миним", text):
+        value = 1
+    elif "половин" in text:
+        value = 50
+    else:
         return "Скажите, например: яркость 50 на Саске"
-    value = max(1, min(100, int(digits)))
 
-    device = _resolve_device(_extract_device(text, _BRIGHT, numeric=True))
-    try:
-        home.device(device).turn_on()
-        home.device(device).set_brightness(value)
-        return f"Яркость {value}% на {device}"
-    except Exception as e:
-        return f"Не удалось поставить яркость: {e}"
+    def run():
+        got = _target(text)
+        if isinstance(got, str):
+            return got
+        home, title, devices = got
+        smarthome.send(home, devices, "on", True)
+        done, _ = smarthome.send(home, devices, "brightness", value)
+        return f"Яркость {value}% на {title}" if done else f"{title} яркость не меняет"
+    return _home_call(run)
+
+
+@registry.command(
+    _BRIGHT_REL,
+    "Умный дом: ярче или тусклее", "Умный дом", priority=9,
+)
+def light_relative(text):
+    up = bool(re.search(r"ярче|светлее|прибавь|добавь|увеличь|побольше|подними", text))
+    return _home_call(lambda: _act(text, "brightness", 20 if up else -20,
+                                   "Делаю {title} " + ("ярче" if up else "тусклее"), relative=True))
 
 
 @registry.command(
@@ -1981,22 +1982,39 @@ def light_brightness(text):
     "Умный дом: цветовая температура", "Умный дом", priority=8,
 )
 def light_temperature(text):
-    home = _get_home()
-    if home is None:
-        return "Модуль умного дома недоступен"
-
     digits = "".join(filter(str.isdigit, text))
     if not digits:
         return "Скажите, например: цветовая температура 4000"
-    value = max(1500, min(9000, int(digits)))
+    value = int(digits)
+    return _home_call(lambda: _act(text, "temperature", value, f"Температура света {value}K на " + "{title}"))
 
-    device = _resolve_device(_extract_device(text, _TEMP, numeric=True))
-    try:
-        home.device(device).turn_on()
-        home.device(device).set_temperature(value)
-        return f"Температура света {value}K на {device}"
-    except Exception as e:
-        return f"Не удалось поставить температуру: {e}"
+
+@registry.command(
+    _TEMP_WORDS,
+    "Умный дом: тёплый или холодный свет", "Умный дом", priority=9,
+)
+def light_warmth(text):
+    t = text.replace("ё", "е")
+    if re.search(r"тепл|тёпл", t):
+        value, word = 2700, "тёплый"
+    elif re.search(r"холод", t):
+        value, word = 6500, "холодный"
+    elif "дневн" in t:
+        value, word = 5000, "дневной"
+    else:
+        value, word = 4500, "нейтральный"
+    return _home_call(lambda: _act(text, "temperature", value, f"Ставлю {word} свет на " + "{title}"))
+
+
+@registry.command(
+    _SCENE_WORDS,
+    "Умный дом: цветовая сцена лампы", "Умный дом", priority=9,
+)
+def light_scene(text):
+    word, scene = next(((w, sid) for w, sid in smarthome.SCENES.items() if w in text), (None, None))
+    if not scene:
+        return "Есть сцены: рассвет, кино, свеча, закат, ночь"
+    return _home_call(lambda: _act(text.replace(word, " "), "scene", scene, "Включаю сцену на {title}"))
 
 
 @registry.command(
@@ -2004,45 +2022,72 @@ def light_temperature(text):
     "Умный дом: статус устройства", "Умный дом", priority=8,
 )
 def light_status(text):
-    home = _get_home()
-    if home is None:
-        return "Модуль умного дома недоступен"
+    def run():
+        got = _target(text)
+        if isinstance(got, str):
+            return got
+        home = smarthome.get_home(max_age=0)
+        _, title, devices = got
+        ids = {d["id"] for d in devices}
+        return ". ".join(smarthome.describe(home._data, d) for d in home._data["devices"] if d["id"] in ids)
+    return _home_call(run)
 
-    device = _resolve_device(_extract_device(text, _STATUS))
 
-    try:
-        d = home.device(device)
-        info = d.get_status() if hasattr(d, "get_status") else None
-        if info:
-            return f"{device}: {info}"
-        return f"{device} доступен"
-    except Exception as e:
-        return f"Не удалось получить статус {device}: {e}"
+@registry.command(
+    _HOME_OVERVIEW,
+    "Умный дом: что включено", "Умный дом", priority=9,
+)
+def home_overview(text):
+    return _home_call(lambda: smarthome.overview(smarthome.get_home(max_age=0)._data))
+
+
+@registry.command(
+    _SCENARIO_LIST,
+    "Умный дом: список сценариев", "Умный дом", priority=9,
+)
+def scenario_list(text):
+    def run():
+        names = [s["name"] for s in smarthome.get_home()._data["scenarios"]]
+        return "Сценарии: " + ", ".join(names) if names else "Сценариев нет"
+    return _home_call(run)
+
+
+@registry.command(
+    _SCENARIO_RUN,
+    "Умный дом: запустить сценарий", "Умный дом", priority=8, risky=True,
+)
+def scenario_run(text):
+    def run():
+        home = smarthome.get_home()
+        pw = smarthome.phrase_words(text, _SCENARIO_RUN)
+        if not pw:
+            return Question("Какой сценарий запустить?")
+        sc = smarthome.find_scenario(home._data, pw)
+        if sc is None:
+            return f"Не нашёл сценарий «{' '.join(pw)}»"
+        if not sc.get("is_active", True):
+            return f"Сценарий «{sc['name']}» выключен в приложении"
+        home.scenario(sc["name"]).run()
+        return f"Запускаю сценарий «{sc['name']}»"
+    return _home_call(run)
 
 
 @registry.command(
     ["список устройств", "какие устройства", "мои устройства", "какие есть устройства",
-     "покажи устройства", "умный дом", "что подключено", "мои лампы", "какие лампы"],
+     "покажи устройства", "умный дом", "что подключено", "мои лампы", "какие лампы", "какие есть лампы"],
     "Умный дом: список устройств", "Умный дом", priority=8,
 )
 def smarthome_list(text):
-    home = _get_home()
-    if home is None:
-        return "Модуль умного дома недоступен"
-
-    try:
-        devices = None
-        for attr in ("devices", "list_devices", "get_devices"):
-            if hasattr(home, attr):
-                v = getattr(home, attr)
-                devices = v() if callable(v) else v
-                break
-        if not devices:
-            return "Список устройств недоступен"
-        names = [d if isinstance(d, str) else getattr(d, "name", str(d)) for d in devices]
-        return "Устройства: " + ", ".join(names)
-    except Exception as e:
-        return f"Не удалось получить список: {e}"
+    def run():
+        data = smarthome.get_home()._data
+        rooms = {smarthome.room_name(data, d) for d in data["devices"]} - {""}
+        parts = ["Устройства: " + ", ".join(d["name"] for d in data["devices"])]
+        if data["groups"]:
+            parts.append("группы: " + ", ".join(g["name"] for g in data["groups"]))
+        if rooms:
+            parts.append("комнаты: " + ", ".join(sorted(r.lower() for r in rooms)))
+        return ". ".join(parts)
+    return _home_call(run)
 
 
 # ============================================================
@@ -2220,12 +2265,11 @@ def draw(text):
     "Выключить свет и уйти в спящий режим", "Специальные", priority=15, risky=True,
 )
 def leaving_home(text):
-    home = _get_home()
-    if home is not None:
-        try:
-            home.device(_DEFAULT_LIGHT).turn_off()
-        except Exception as e:
-            print(f"[leaving_home] свет: {e}")
+    try:
+        home = smarthome.get_home()
+        smarthome.send(home, smarthome.lights(home._data), "on", False)
+    except Exception as e:
+        print(f"[leaving_home] свет: {e}")
     _sleep_later(4)          # не выключаем ПК: сон — вернулся и сразу всё открыто
     return "Выключаю свет, компьютер засыпает. До встречи!"
 

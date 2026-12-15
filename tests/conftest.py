@@ -135,6 +135,8 @@ def _stub_network(monkeypatch):
     monkeypatch.setattr(mcp_client.McpHub, "list_tools", nope)
     monkeypatch.setattr(mcp_client.McpHub, "available", lambda self, server: False)
     monkeypatch.setattr(mcp_client, "has_login", lambda server: False)
+    import smarthome
+    monkeypatch.setattr(smarthome, "HOME_MODULE_PATH", r"Z:\нет\умного_дома.py")   # настоящий API Яндекса не зовём
     for name in ("search", "_ddgs_search", "_fetch", "_fetch_final", "_wikipedia"):
         monkeypatch.setattr(websearch, name, lambda *a, **k: pytest.fail("настоящий поиск в тесте"))
     from features import ticktick
