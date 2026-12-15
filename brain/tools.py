@@ -247,6 +247,31 @@ def whatsapp_send(args, state):
             lambda: _mcp("whatsapp", "wa_send", {"to": to, "text": text}) and "Отправил в Вотсап.")
 
 
+# ---------- Макс ----------
+@_tool(name="max_unread", desc="Чаты в Максе с непрочитанными; с chat - последние сообщения этого чата.",
+       params={"chat": ("string", "имя человека или чата, необязательно")}, reads_untrusted=True, private=True)
+def max_unread(args, state):
+    from features import chats
+    chat = args.get("chat", "").strip()
+    if chat:
+        found = chats.find_chat("max", chat)
+        return _clip(chats.last_messages("max", found[0], 8)) if found else "Такого чата нет."
+    rows = chats.blocks(_mcp("max", "max_list_chats", {"unread_only": True, "limit": 10}))
+    return _clip("\n".join(f"{r.get('title')}: непрочитанных {r.get('unread')}, {r.get('last_text', '')[:80]}"
+                           for r in rows if isinstance(r, dict))) or "Непрочитанных нет."
+
+
+@_tool(name="max_send", desc="Отправить сообщение в Макс.", private=True, writes=True,
+       params={"to": ("string", "кому: имя"), "text": ("string", "текст сообщения")}, required=("to", "text"))
+def max_send(args, state):
+    from features import chats
+    to, text = args.get("to", "").strip(), args.get("text", "").strip()
+    found = chats.find_chat("max", to)
+    if not found:
+        return f"Не нашёл «{to}» в Максе."
+    return (f"Отправить в Макс {found[1]}: «{_clip(text, 160)}»?", lambda: chats.send_text("max", found[0], text))
+
+
 # ---------- выбор и запуск ----------
 def specs(state: TurnState) -> list:
     """Что показываем модели. Вопрос вдогонку без «Джарвис» - только чтение."""

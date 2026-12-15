@@ -15,6 +15,7 @@ from core import registry, current_woke, current_source, mark_private
 _MAIL = ("mail_unread", "почта")
 _TG = ("telegram_unread", "Телеграм")
 _WA = ("whatsapp_unread", "Вотсап")
+_MAX = ("max_unread", "Макс")
 
 
 def _digest(parts):
@@ -51,9 +52,16 @@ def news_whatsapp(text):
     return _digest([_WA])
 
 
+@registry.command(["что нового в максе", "что нового в макс", "непрочитанные в максе", "непрочитанные в макс",
+                   "что пишут в максе", "что в максе", "новые сообщения в максе"],
+                  "Непрочитанные в Максе", "Сообщения", priority=15)
+def news_max(text):
+    return _digest([_MAX])
+
+
 @registry.command(["что нового"], "Что нового: почта и мессенджеры сразу", "Сообщения", priority=14)
 def news_all(text):
     # только сама фраза: «что нового в мире» - вопрос для нейросети с поиском
     if not re.fullmatch(r"(?:ну\s+)?(?:и\s+)?что\s+(?:у\s+меня\s+)?нового(?:\s+у\s+меня)?[\s?.!]*", text.strip()):
         return None
-    return _digest([_MAIL, _TG, _WA])
+    return _digest([_MAIL, _TG, _WA, _MAX])

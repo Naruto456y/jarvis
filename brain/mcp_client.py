@@ -18,7 +18,7 @@ from pathlib import Path
 import config
 
 KEYRING_SERVICE = "jarvis-mcp"
-TITLES = {"ticktick": "TickTick", "mailru": "почта", "telegram": "Телеграм", "whatsapp": "Вотсап"}
+TITLES = {"ticktick": "TickTick", "mailru": "почта", "telegram": "Телеграм", "whatsapp": "Вотсап", "max": "Макс"}
 
 
 class McpError(RuntimeError):
