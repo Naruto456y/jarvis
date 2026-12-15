@@ -47,38 +47,98 @@ def _find_window(title, timeout, exact=True):
         time.sleep(0.4)
 
 
-def _open_chat_title(hwnd):
-    """Имя в шапке открытого чата WhatsApp (из «Данные контакта X») или ''."""
-    bg = _bg()
-    auto = bg._deps()[0]
+def _walk(hwnd, fn, depth=25):
+    """Обход дерева UIA окна (WinUI глубокое: _search из BgControl с глубиной 8 шапку не находил); fn(el) -> результат или None."""
+    auto = _bg()._deps()[0]
     with auto.UIAutomationInitializerInThread():
-        el = bg._search(auto.ControlFromHandle(hwnd), WA_HEADER)
-        return (el.Name or "").replace(WA_HEADER, "").strip() if el else ""
+        for el, _ in auto.WalkControl(auto.ControlFromHandle(hwnd), maxDepth=depth):
+            res = fn(el)
+            if res is not None:
+                return res
+    return None
 
 
-def _wa_call(key, entry, timeout=12):
-    """-> None, если позвонили, иначе причина (для голоса)."""
+def _open_chat_title(hwnd):
+    """Имя в шапке открытого чата WhatsApp (кнопка «Данные контакта X») или ''."""
+    return _walk(hwnd, lambda el: (el.Name or "")[len(WA_HEADER):].strip()
+                 if el.ControlTypeName == "ButtonControl" and (el.Name or "").startswith(WA_HEADER + " ") else None) or ""
+
+
+def _press(hwnd, name, dry_run=False):
+    """Фоновый Invoke кнопки по точному имени; dry_run - только проверить, что она есть и нажимается."""
+    def hit(el):
+        if el.ControlTypeName == "ButtonControl" and el.Name == name:
+            pattern = el.GetInvokePattern()
+            if not pattern:
+                raise RuntimeError(f"у кнопки {name} нет фонового нажатия")
+            if not dry_run:
+                pattern.Invoke()
+            return True
+    if not _walk(hwnd, hit):
+        raise RuntimeError(f"нет кнопки {name}")
+
+
+def _focus(gui, hwnd):
+    try:
+        if hwnd and gui.IsWindow(hwnd):
+            gui.SetForegroundWindow(hwnd)
+    except Exception:
+        pass
+
+
+def _wa_call(key, entry, timeout=12, dry_run=False):
+    """-> None, если позвонили (при dry_run - если всё готово к звонку), иначе причина (для голоса).
+    Порядок: окно WhatsApp в «призрак» -> ссылка на чат -> проверка шапки -> Invoke -> вернуть фокус -> снять призрак."""
     bg = _bg()
-    os.startfile(f"whatsapp://send?phone={contacts.digits(entry)}")
-    hwnd = _find_window("WhatsApp", timeout)
-    if hwnd is None:
-        return "не открылся WhatsApp"
-    want = contacts.names(key, entry)
-    end = time.time() + timeout
-    while time.time() < end:                              # чат открывается не сразу
-        shown = contacts._norm(_open_chat_title(hwnd))
-        if shown and shown in want:
-            try:
-                bg.click(hwnd, WA_CALL_BUTTON)
+    gui = bg._deps()[2]
+    prev = gui.GetForegroundWindow()
+    hwnd = _find_window("WhatsApp", 0)
+    ghosted = None
+    try:
+        if hwnd:
+            bg.ghost(hwnd)
+            ghosted = hwnd
+        os.startfile(f"whatsapp://send?phone={contacts.digits(entry)}")
+        if not hwnd:                                       # не был запущен: призрачим сразу, как появится
+            hwnd = _find_window("WhatsApp", timeout)
+            if hwnd is None:
+                return "не открылся WhatsApp"
+            bg.ghost(hwnd)
+            ghosted = hwnd
+        want = contacts.names(key, entry)
+        end = time.time() + timeout
+        while time.time() < end:                           # чат открывается не сразу
+            shown = contacts._norm(_open_chat_title(hwnd))
+            if shown and shown in want:
+                try:
+                    _press(hwnd, WA_CALL_BUTTON, dry_run)
+                except Exception as e:
+                    return f"не нашёл кнопку звонка ({e})"
+                if not dry_run:
+                    time.sleep(1)                          # звонок успевает начаться до сворачивания
                 return None
-            except Exception as e:
-                return f"не нашёл кнопку звонка ({type(e).__name__})"
-        time.sleep(0.6)
-    return "не открылся нужный чат"
+            time.sleep(0.6)
+        return "не открылся нужный чат" if shown_any(hwnd) else "не прочиталась шапка чата"
+    finally:
+        _focus(gui, prev)
+        if ghosted:
+            try:
+                bg.release(ghosted, minimize=True)
+            except Exception:
+                try:
+                    bg.release_all()
+                except Exception:
+                    pass
 
 
-def _phone_call(entry, timeout=12):
-    bg = _bg()
+def shown_any(hwnd):
+    try:
+        return bool(_open_chat_title(hwnd))
+    except Exception:
+        return False
+
+
+def _phone_call(entry, timeout=12, dry_run=False):
     os.startfile(f"tel:+{contacts.digits(entry)}")
     hwnd = _find_window(PHONE_WINDOW, timeout, exact=False)
     if hwnd is None:
@@ -87,7 +147,7 @@ def _phone_call(entry, timeout=12):
     while time.time() < end:
         for name in PHONE_BUTTONS:
             try:
-                bg.click(hwnd, name, "ButtonControl")
+                _press(hwnd, name, dry_run)
                 return None
             except Exception:
                 pass

@@ -6,18 +6,37 @@ import pytest
 from features import calls, contacts
 
 
+class FakeGui:
+    def __init__(self, log):
+        self.log = log
+
+    def GetForegroundWindow(self):
+        return 42
+
+    def IsWindow(self, h):
+        return True
+
+    def SetForegroundWindow(self, h):
+        self.log.append(("focus", h))
+
+
 class FakeBg:
     def __init__(self):
-        self.clicked = []
+        self.clicked, self.log, self.wa_running = [], [], True
+        self.gui = FakeGui(self.log)
+
+    def _deps(self):
+        return None, None, self.gui
 
     def windows(self):
-        return [{"hwnd": 5, "title": "(1) WhatsApp", "minimized": False, "ghost": False},
-                {"hwnd": 7, "title": "WhatsApp", "minimized": False, "ghost": False},
-                {"hwnd": 9, "title": "Связь с телефоном", "minimized": False, "ghost": False}]
+        wins = [{"hwnd": 5, "title": "(1) WhatsApp"}, {"hwnd": 9, "title": "Связь с телефоном"}]
+        return wins + ([{"hwnd": 7, "title": "WhatsApp"}] if self.wa_running else [])
 
-    def click(self, window, name, control_type=""):
-        self.clicked.append((window, name))
-        return name
+    def ghost(self, hwnd):
+        self.log.append(("ghost", hwnd))
+
+    def release(self, hwnd, minimize=False):
+        self.log.append(("release", hwnd, minimize))
 
 
 @pytest.fixture
@@ -38,7 +57,9 @@ def env(monkeypatch, tmp_path):
               "79000000005": "Дядя Руслан", "79000000006": "Джоскун Эми", "79000000007": "Юсуф Гусейнов",
               "79000000008": "Дарья Дмитриевна"}
     monkeypatch.setattr(calls, "_bg", lambda: bg)
-    monkeypatch.setattr(calls.os, "startfile", opened.append, raising=False)
+    monkeypatch.setattr(calls.os, "startfile", lambda u: (opened.append(u), bg.log.append(("startfile",))), raising=False)
+    monkeypatch.setattr(calls, "_press", lambda hwnd, name, dry_run=False: (bg.log.append(("press", dry_run)),
+                                                                              None if dry_run else bg.clicked.append((hwnd, name))))
     monkeypatch.setattr(calls, "current_woke", lambda: True)
     monkeypatch.setattr(calls, "_open_chat_title", lambda hwnd: titles.get(opened[-1].rsplit("=", 1)[-1], "Мама 💝"))
     monkeypatch.setattr(calls.time, "sleep", lambda s: None)
@@ -128,3 +149,78 @@ def test_multiword_open_chat(env, phrase, phone, reply):
 
 def test_four_words_is_not_a_name(env):
     assert calls.call_contact("позвони дедушке по папе пожалуйста срочно") is None
+
+
+# ---------- порядок действий, призрак, шапка ----------
+def _events(env):
+    return [e[0] if e[0] != "release" else ("release", e[1], e[2]) for e in env.log]
+
+
+def test_order_ghost_link_check_invoke_focus_release(env):
+    assert calls._wa_call("мама", contacts.lookup("маме")[1]) is None
+    assert _events(env) == ["ghost", "startfile", "press", "focus", ("release", 7, True)]
+    assert env.clicked == [(7, "Аудиозвонок")]
+    assert ("focus", 42) in env.log                      # вернули фокус прежнему окну
+
+
+def test_dry_run_presses_nothing_but_restores(env):
+    assert calls._wa_call("мама", contacts.lookup("маме")[1], dry_run=True) is None
+    assert env.clicked == [] and ("press", True) in env.log
+    assert _events(env)[-2:] == ["focus", ("release", 7, True)]
+
+
+def test_not_running_ghosts_right_after_launch(env):
+    env.wa_running = False
+    state = {}
+    real = env.windows
+    env.windows = lambda: real() + ([{"hwnd": 7, "title": "WhatsApp"}] if "started" in state else [])
+    calls.os.startfile = lambda u: (state.setdefault("started", 1), env.opened.append(u), env.log.append(("startfile",)))
+    assert calls._wa_call("мама", contacts.lookup("маме")[1]) is None
+    assert _events(env)[:2] == ["startfile", "ghost"] and _events(env)[-1] == ("release", 7, True)
+
+
+def test_ghost_released_on_error(env, monkeypatch):
+    monkeypatch.setattr(calls, "_open_chat_title", lambda h: (_ for _ in ()).throw(RuntimeError("uia")))
+    with pytest.raises(RuntimeError):
+        calls._wa_call("мама", contacts.lookup("маме")[1])
+    assert _events(env)[-1] == ("release", 7, True) and ("focus", 42) in env.log
+
+
+def test_press_failure_is_reason_and_ghost_released(env, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("нет кнопки")
+    monkeypatch.setattr(calls, "_press", boom)
+    assert "не нашёл кнопку" in calls._wa_call("мама", contacts.lookup("маме")[1])
+    assert _events(env)[-1] == ("release", 7, True)
+
+
+def test_unreadable_header_does_not_call_blind(env, monkeypatch):
+    monkeypatch.setattr(calls, "_open_chat_title", lambda h: "")
+    monkeypatch.setattr(calls.time, "time", iter(range(0, 10**6, 5)).__next__)
+    assert "шапка" in calls._wa_call("мама", contacts.lookup("маме")[1])
+    assert env.clicked == [] and _events(env)[-1] == ("release", 7, True)
+
+
+def test_header_found_by_prefix_deep_in_tree(monkeypatch):
+    class El:
+        def __init__(self, name, kind="ButtonControl"):
+            self.Name, self.ControlTypeName = name, kind
+
+    class Auto:
+        def UIAutomationInitializerInThread(self):
+            import contextlib
+            return contextlib.nullcontext()
+
+        def ControlFromHandle(self, h):
+            return "root"
+
+        def WalkControl(self, root, maxDepth=0):
+            assert maxDepth >= 20                         # WinUI: шапка глубоко
+            yield El("Аудиозвонок"), 3
+            yield El("Данные контакта", "TextControl"), 9
+            yield El("Данные контакта Бабушка (Папа)"), 19
+
+    bg = type("B", (), {"_deps": staticmethod(lambda: (Auto(), None, None))})
+    monkeypatch.setattr(calls, "_bg", lambda: bg)
+    assert calls._open_chat_title(1) == "Бабушка (Папа)"
+    assert contacts._norm(calls._open_chat_title(1)) == "бабушка папа"
