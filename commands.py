@@ -1090,8 +1090,24 @@ def open_roblox(text):
     return "Не нашёл Roblox"
 
 
-def _focus_existing_browser():
-    """Вывести на передний план уже открытое окно Яндекс Браузера. True, если нашли."""
+def _aumid_is_webapp(aumid):
+    """AppUserModelID окна: у обычного окна Яндекс Браузера «Yandex», у веб-приложения (Max, TickTick) «Yandex._crx_<id>»."""
+    return "_crx_" in (aumid or "")
+
+
+def _window_aumid(hwnd):
+    """AppUserModelID окна или "" (нужен pywin32; нет его — окно считается обычным)."""
+    try:
+        from win32com.propsys import propsys, pscon
+        store = propsys.SHGetPropertyStoreForWindow(hwnd, propsys.IID_IPropertyStore)
+        return store.GetValue(pscon.PKEY_AppUserModel_ID).GetValue() or ""
+    except Exception:
+        return ""
+
+
+def _focus_existing_browser(app_id=None):
+    """Вывести вперёд окно Яндекс Браузера. По умолчанию — обычное (с вкладками), веб-приложения
+    пропускаем; с app_id — именно окно этого веб-приложения. True, если нашли."""
     import ctypes
     from ctypes import wintypes
     u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
@@ -1125,6 +1141,12 @@ def _focus_existing_browser():
             if (not u32.IsIconic(hwnd) and ((rc.right - rc.left) < 200 or (rc.bottom - rc.top) < 150)) \
                     or cloaked.value or (ex & 0x80):  # WS_EX_TOOLWINDOW
                 return True
+            aumid = _window_aumid(hwnd)
+            if app_id:
+                if not aumid.endswith("_crx_" + app_id):
+                    return True
+            elif _aumid_is_webapp(aumid):
+                return True
             found.append(hwnd)
             return False
         return True
@@ -1157,7 +1179,7 @@ def open_browser(text):
     exe = r"C:\Program Files\Yandex\YandexBrowser\Application\browser.exe"
     try:
         if os.path.exists(exe):
-            subprocess.Popen([exe, "--new-window", "https://yandex.ru"])
+            subprocess.Popen([exe, "--new-window"])
         elif path and os.path.exists(path):
             os.startfile(path)
         else:

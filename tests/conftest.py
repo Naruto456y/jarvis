@@ -97,7 +97,7 @@ def no_real_side_effects(monkeypatch):
     try:
         import ctypes
         user32 = ctypes.windll.user32
-        for n in ("ShowWindow", "keybd_event", "mouse_event", "SendInput"):
+        for n in ("ShowWindow", "keybd_event", "mouse_event", "SendInput", "SetForegroundWindow"):
             monkeypatch.setattr(user32, n, lambda *a, **k: 0)
     except Exception:
         pass
