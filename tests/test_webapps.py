@@ -50,3 +50,11 @@ def test_phrases_routing():
     assert _names("открой тикток") == ["open_app"]          # TikTok - сайт, не TickTick
     for t in ["обзор окон", "покажи все окна", "все окна", "переключение окон", "покажи окна"]:
         assert _names(t)[0] == "task_view", t
+
+
+def test_task_view_sends_win_tab(monkeypatch):
+    sent = []
+    monkeypatch.setattr(commands.keyboard, "send", lambda k: sent.append(k))
+    assert commands.task_view("обзор окон")
+    assert sent == ["win+tab"]
+    assert commands.task_view("закрой все окна") is None
