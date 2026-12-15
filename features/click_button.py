@@ -112,12 +112,14 @@ def _elements(win):
 
 
 def _press(el):
-    try:
-        el.invoke()              # нажатие через UIA, без движения мыши
-        return
-    except Exception:
-        pass
-    el.click_input()
+    """Нажатие только через UIA (Invoke, Select, Toggle): без мыши и без фокуса. Не вышло — исключение."""
+    for action in (el.invoke, el.select, el.toggle):
+        try:
+            action()
+            return
+        except Exception:
+            continue
+    raise RuntimeError("у элемента нет фонового действия")
 
 
 def click_uia(target):
@@ -128,10 +130,6 @@ def click_uia(target):
         hit = best_match(target, _elements(win))
         if hit:
             el, name, _ = hit
-            try:
-                win.set_focus()
-            except Exception:
-                pass
             _press(el)
             return name
     return None
@@ -150,9 +148,8 @@ def click_ocr(target):
         with contextlib.redirect_stdout(io.StringIO()):
             res = ScreenReader.find_text_coordinates(v, languages=["ru", "en"], confidence_threshold=0.4)
         if res and res.get("found"):
-            import mouse
-            mouse.move(res["x"], res["y"])
-            mouse.click("left")
+            from features.bg_apps import get_bg
+            get_bg().click_screen(res["x"], res["y"])     # сообщение окну под точкой, мышь не двигается
             return v
     return None
 

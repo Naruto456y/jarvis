@@ -46,12 +46,17 @@ def ring_phone():
     icon = _button(win, 10, auto_id=RING_ICON)
     if icon is None:
         return "телефон не подключён к «Связи с телефоном»"
-    win.set_focus()
-    icon.click_input()
+    try:
+        icon.invoke()                       # без мыши и фокуса
+    except Exception:
+        return "у значка телефона нет фонового нажатия"
     button = _button(win, 5, name=RING_BUTTON)
     if button is None:
         return "не нашёл кнопку «Воспроизвести звук»"
-    button.click_input()
+    try:
+        button.invoke()
+    except Exception:
+        return "у кнопки «Воспроизвести звук» нет фонового нажатия"
     return None
 
 
