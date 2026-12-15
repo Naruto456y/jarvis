@@ -158,6 +158,16 @@ def _show_running_window():
         pass
 
 
+def _fix_pinned_shortcut():
+    """Тихо, в фоне: закреплённый на панели задач ярлык с другим AppUserModelID рисует второй значок."""
+    try:
+        from tools import install_shortcuts
+        for path in install_shortcuts.fix_pinned():
+            print(f"[main] Исправил закреплённый ярлык: {path.name}", flush=True)
+    except Exception:
+        pass
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--voice", action="store_true")
@@ -209,6 +219,8 @@ def main():
     for t in threads:
         t.start()
         print(f"[main] Запущено: {t.name}", flush=True)
+
+    threading.Thread(target=_fix_pinned_shortcut, daemon=True, name="pinned-fix").start()
 
     try:
         if args.desktop or run_all:
