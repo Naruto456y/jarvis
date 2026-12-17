@@ -25,7 +25,7 @@ EXE = ROOT / "Jarvis.exe"
 sys.path.insert(0, str(ROOT))
 from config import PERSONA
 ICON = ROOT / "Media" / PERSONA["ico"]
-NAME = "Джарвис.lnk"
+NAME = "Jarvis.lnk"
 PINNED = Path(os.environ.get("APPDATA", ".")) / "Microsoft" / "Internet Explorer" / "Quick Launch" / "User Pinned" / "TaskBar"
 APP_ID = re.search(r'APP_ID = "([^"]+)"', (ROOT / "main.py").read_text(encoding="utf-8")).group(1)
 
