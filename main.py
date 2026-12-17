@@ -59,6 +59,7 @@ import psutil
 
 
 _shutdown_done = False
+_preload_native_thread = None
 
 
 def _cleanup():
@@ -133,7 +134,7 @@ def run_website():
     start_website()
 
 
-def run_desktop(minimized=False):
+def _preload_native():
     # torch и onnxruntime грузим ДО Qt: Qt 6.9 приносит свой старый msvcp140.dll, и если он
     # загрузится первым, torch и GigaAM падают с WinError 1114 (голос уходит на Google)
     for mod in ("torch", "onnxruntime"):
@@ -141,6 +142,11 @@ def run_desktop(minimized=False):
             __import__(mod)
         except Exception as e:
             print(f"[main] {mod} не загрузился: {e}")
+
+
+def run_desktop(minimized=False):
+    if _preload_native_thread:
+        _preload_native_thread.join()          # окно ждёт torch, но тот грузится параллельно с commands/telegram
     from desktop.main import start_desktop
     start_desktop(minimized)
 
@@ -194,6 +200,11 @@ def main():
         _show_running_window()
         _shutdown_done = True                                 # у копии нечего чистить
         sys.exit(1)
+
+    # torch (~10 с) грузится параллельно с остальными импортами: DLL-загрузка отпускает GIL
+    global _preload_native_thread
+    _preload_native_thread = threading.Thread(target=_preload_native, daemon=True, name="preload")
+    _preload_native_thread.start()
 
     import commands  # noqa: регистрация команд (и фич волн 3–5)
     import features
