@@ -32,6 +32,8 @@ def greeting(now: "datetime | None" = None) -> str:
 
 
 def startup_phrase(now: "datetime | None" = None) -> str:
+    if ASSISTANT != "kesha":
+        return "Здравствуйте, сэр, я готов к работе."
     return f"{greeting(now)} Готов к работе."
 
 

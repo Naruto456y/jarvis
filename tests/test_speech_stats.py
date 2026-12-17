@@ -68,6 +68,13 @@ def test_greeting_depends_on_time():
     assert persona.startup_phrase(datetime(2026, 1, 1, 13)).endswith("Готов к работе.")
 
 
+def test_startup_phrase_by_mode(monkeypatch):
+    monkeypatch.setattr(persona, "ASSISTANT", "jarvis")
+    assert persona.startup_phrase() == "Здравствуйте, сэр, я готов к работе."
+    monkeypatch.setattr(persona, "ASSISTANT", "kesha")
+    assert persona.startup_phrase(datetime(2026, 1, 1, 13)).endswith("Готов к работе.")
+
+
 # ---------- интонация ----------
 def _speech(db, seconds=1.0):
     rate = 16000
