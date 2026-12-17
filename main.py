@@ -55,6 +55,14 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import bootstrap
 bootstrap.ensure()
 
+# Системный msvcp140 грузим первым: Qt 6.9 приносит свой старый msvcp140.dll, и если он
+# загрузится раньше torch, тот падает с WinError 1114. Так окну не нужно ждать torch.
+for _dll in ("msvcp140", "msvcp140_1", "vcruntime140", "vcruntime140_1"):
+    try:
+        ctypes.WinDLL(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", _dll + ".dll"))
+    except OSError:
+        pass
+
 import psutil
 
 
@@ -135,8 +143,7 @@ def run_website():
 
 
 def _preload_native():
-    # torch и onnxruntime грузим ДО Qt: Qt 6.9 приносит свой старый msvcp140.dll, и если он
-    # загрузится первым, torch и GigaAM падают с WinError 1114 (голос уходит на Google)
+    # грузятся в фоне; конфликт с msvcp140 от Qt снят предзагрузкой системной DLL вверху файла
     for mod in ("torch", "onnxruntime"):
         try:
             __import__(mod)
@@ -145,8 +152,6 @@ def _preload_native():
 
 
 def run_desktop(minimized=False):
-    if _preload_native_thread:
-        _preload_native_thread.join()          # окно ждёт torch, но тот грузится параллельно с commands/telegram
     from desktop.main import start_desktop
     start_desktop(minimized)
 
