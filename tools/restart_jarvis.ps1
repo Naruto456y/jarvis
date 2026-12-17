@@ -3,7 +3,7 @@
 # Ручной вызов: на входе {"tool_input":{"file_path":...}}.
 $raw = [Console]::In.ReadToEnd()
 try { $p = ($raw | ConvertFrom-Json).tool_input.file_path } catch { $p = "" }
-$root = "C:\Users\Yusuf\Programming\Python\projects\kesha"
+$root = Split-Path $PSScriptRoot -Parent   # папка проекта, переживает переименования
 $stamp = "$root\data\.restart_stamp"
 
 if (-not $p) {
