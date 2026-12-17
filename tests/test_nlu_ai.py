@@ -87,7 +87,7 @@ def test_fuzzy_ambiguous_returns_none():
 # ---------- паттерны реальных команд ----------
 # Эти команды отдают None, если фраза не их (open_app — «запусти музыку»,
 # stop_alarm — «стоп», когда будильник не звонит), и пропускают дальше.
-PASS_THROUGH = {"open_app", "stop_alarm", "translate_free"}   # делегируют другим командам
+PASS_THROUGH = {"open_app", "stop_alarm", "translate_free", "call_contact", "open_contact_chat"}   # делегируют другим командам
 
 
 def test_real_patterns_do_not_shadow_each_other():
