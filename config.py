@@ -30,7 +30,7 @@ DATA_DIR.mkdir(exist_ok=True)
 # ============================================================
 ASSISTANT = os.getenv("ASSISTANT", "jarvis")
 PERSONAS = {
-    "jarvis": {"name": "Джарвис", "title": "JARVIS", "icon": "Jarvis_icoc", "ico": "Jarvis.ico", "wake": "jarvis"},
+    "jarvis": {"name": "Джарвис", "title": "Jarvis", "icon": "Jarvis_icoc", "ico": "Jarvis.ico", "wake": "jarvis"},
     "kesha":  {"name": "Кеша", "title": "KESHA", "icon": "Kesha_icoc", "ico": "Kesha.ico", "wake": "kesha"},
 }
 if ASSISTANT not in PERSONAS:
