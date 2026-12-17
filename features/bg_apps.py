@@ -126,7 +126,7 @@ def bg_press(text):
     return press(app, button)
 
 
-@registry.command(ENTER_WORDS, "Вписать текст в программу в фоне, без клавиатуры", "Система", priority=9)
+@registry.command(ENTER_WORDS, "Вписать текст в программу в фоне, без клавиатуры", "Система", priority=12)   # выше type_text (11): «в фоне введи» — не печать
 def bg_enter(text):
     rest = _after(text, ENTER_WORDS)
     value, sep, app = rest.rpartition(" в ")
