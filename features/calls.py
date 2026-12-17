@@ -108,7 +108,8 @@ def _wa_call(key, entry, timeout=12, dry_run=False):
         want = contacts.names(key, entry)
         end = time.time() + timeout
         while time.time() < end:                           # чат открывается не сразу
-            shown = contacts._norm(_open_chat_title(hwnd))
+            title = _open_chat_title(hwnd).strip()
+            shown = contacts._norm(title) or title            # заголовок из одних знаков («.») не теряем
             if shown and shown in want:
                 try:
                     _press(hwnd, WA_CALL_BUTTON, dry_run)

@@ -224,3 +224,11 @@ def test_header_found_by_prefix_deep_in_tree(monkeypatch):
     monkeypatch.setattr(calls, "_bg", lambda: bg)
     assert calls._open_chat_title(1) == "Бабушка (Папа)"
     assert contacts._norm(calls._open_chat_title(1)) == "бабушка папа"
+
+
+def test_punctuation_only_wa_name_still_matches(env, monkeypatch):
+    """Контакт, записанный в WhatsApp как «.» (репетитор), не должен терять звонок из-за пустого имени после _norm."""
+    monkeypatch.setattr(contacts, "load", lambda: {"сюзанна": {"phone": "+79000000009", "wa_name": "."}})
+    monkeypatch.setattr(calls, "_open_chat_title", lambda hwnd: ".")
+    assert "Звоню" in calls.call_contact("позвони сюзанне")
+    assert env.result is None and env.clicked == [(7, "Аудиозвонок")]

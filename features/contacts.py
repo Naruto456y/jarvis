@@ -81,4 +81,5 @@ def wa_jid(entry):
 
 def names(key, entry):
     """Как контакт может называться в окне WhatsApp (для проверки, что открыт тот чат)."""
-    return [n for n in [key, _norm(entry.get("wa_name"))] + [_norm(a) for a in entry.get("aliases", [])] if n]
+    wa = (entry.get("wa_name") or "").strip()                # имя из одних знаков («.») после _norm пустое - берём как есть
+    return [n for n in [key, _norm(wa) or wa] + [_norm(a) for a in entry.get("aliases", [])] if n]
