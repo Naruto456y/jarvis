@@ -206,6 +206,10 @@ def main():
         _shutdown_done = True                                 # у копии нечего чистить
         sys.exit(1)
 
+    if args.voice or run_all:
+        import startup_sound
+        startup_sound.start()         # тихое «тык-тык» до фразы «готов» (вторая копия досюда не доходит)
+
     # torch (~10 с) грузится параллельно с остальными импортами: DLL-загрузка отпускает GIL
     global _preload_native_thread
     _preload_native_thread = threading.Thread(target=_preload_native, daemon=True, name="preload")

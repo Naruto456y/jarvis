@@ -8,6 +8,7 @@ import threading
 import time
 
 import persona
+import startup_sound
 import klog
 import core
 import dialog
@@ -353,6 +354,7 @@ class VoiceLoop:
     def run(self):
         global _current
         _current = self
+        startup_sound.ready()
         self._speak(persona.startup_phrase())
         while True:
             try:
@@ -387,6 +389,7 @@ def _legacy_loop():
     """Старый цикл на Google-распознавателе — страховка, если новый стек не поднялся."""
     from .recognizer import Recognizer
     rec = Recognizer()
+    startup_sound.ready()
     say(persona.startup_phrase())
     while True:
         try:
@@ -503,6 +506,13 @@ def _pick_wake_detector(rec=None):
 
 
 def start_voice_loop():
+    try:
+        _start_voice_loop()
+    finally:
+        startup_sound.stop()          # голос упал до «готов» — тиканье не должно остаться
+
+
+def _start_voice_loop():
     try:
         from .gigaam_recognizer import GigaAMRecognizer
         from .vad_recorder import VADRecorder

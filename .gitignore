@@ -18,6 +18,7 @@ backups/
 .backup_*/
 all_code.txt
 *.wav
+!Media/startup/*.wav
 models/
 logs/
 uploads/
