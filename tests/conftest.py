@@ -90,6 +90,11 @@ def no_real_side_effects(monkeypatch):
     except Exception:
         pass
     try:
+        import winsound                                        # ни один тест не звучит
+        monkeypatch.setattr(winsound, "PlaySound", noop)
+    except Exception:
+        pass
+    try:
         from voice import duck
         monkeypatch.setattr(duck, "_sessions", lambda: [])     # микшер Windows не трогаем
     except Exception:
