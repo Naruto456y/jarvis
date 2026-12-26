@@ -1,3 +1,4 @@
+import os
 import subprocess
 import shutil
 """Навык Алисы - Flask."""
@@ -52,28 +53,48 @@ def alice_skill():
 def _run_ngrok():
     import threading, time, requests
 
-    NGROK_API = "http://127.0.0.1:4040/api/tunnels"
+    gateway_port = int(os.getenv("ALICE_GATEWAY_PORT", "8880"))
 
-    def _is_running():
+    def _tunnel():
+        for api_port in (4040, 4041):
+            try:
+                r = requests.get("http://127.0.0.1:%d/api/tunnels" % api_port, timeout=1)
+                if r.status_code != 200:
+                    continue
+                for t in r.json().get("tunnels", []):
+                    if t.get("proto") == "https":
+                        return t
+            except Exception:
+                pass
+        return None
+
+    def _get_public_url():
+        t = _tunnel()
+        return t.get("public_url") if t else None
+
+    def _gateway_ready():
         try:
-            r = requests.get(NGROK_API, timeout=1)
-            return r.status_code == 200 and len(r.json().get("tunnels", [])) > 0
+            r = requests.get(
+                "http://127.0.0.1:%d/__gateway/health" % gateway_port,
+                timeout=1,
+            )
+            return r.status_code == 200 and r.json().get("status") == "ok"
         except Exception:
             return False
 
-    def _get_public_url():
-        try:
-            r = requests.get(NGROK_API, timeout=2)
-            for t in r.json().get("tunnels", []):
-                if t.get("proto") == "https":
-                    return t.get("public_url")
-        except Exception:
-            pass
-        return None
+    def _addr_matches_port(tunnel, port):
+        config = tunnel.get("config") or {}
+        addr = str(config.get("addr") or "")
+        return addr.endswith(":%d" % port)
 
     def _launch():
-        if _is_running():
-            url = _get_public_url()
+        gateway_ok = _gateway_ready()
+        target_port = gateway_port if gateway_ok else ALICE_PORT
+        existing = _tunnel()
+        if existing is not None:
+            url = existing.get("public_url")
+            if not _addr_matches_port(existing, target_port):
+                print("[ngrok] уже запущен на другой порт, общий шлюз:", gateway_port if gateway_ok else "нет")
             print("[ngrok] уже запущен:", url or "туннель есть, URL не получен")
             return
 
@@ -86,12 +107,15 @@ def _run_ngrok():
             if hasattr(subprocess, "CREATE_NO_WINDOW"):
                 flags = subprocess.CREATE_NO_WINDOW
             subprocess.Popen(
-                ["ngrok", "http", str(ALICE_PORT)],
+                ["ngrok", "http", str(target_port)],
                 creationflags=flags,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-            print("[ngrok] запускаю туннель на порт", ALICE_PORT)
+            print(
+                "[ngrok] запускаю туннель на порт", target_port,
+                "(общий шлюз)" if gateway_ok else "(только Джарвис)",
+            )
 
             for _ in range(15):
                 time.sleep(1)
@@ -111,7 +135,6 @@ def _run_ngrok():
 def start_alice():
     _run_ngrok()
     print("[alice] http://%s:%s/alice" % (ALICE_HOST, ALICE_PORT))
-    print("[alice] ngrok http", ALICE_PORT)
     app.run(host=ALICE_HOST, port=ALICE_PORT, debug=False, use_reloader=False)
 
 
