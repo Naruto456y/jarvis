@@ -13,7 +13,7 @@ from core import registry
 DEFAULT_COLOR = (0, 76, 255)
 FALLBACK_COLORS = {
     "LISTENING": (0, 255, 170),
-    "THINKING": (167, 139, 250),
+    "THINKING": (164, 25, 253),
     "SPEAKING": (230, 236, 255),
     "ERROR": (255, 51, 85),
 }

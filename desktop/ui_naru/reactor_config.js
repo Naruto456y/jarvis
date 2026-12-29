@@ -16,7 +16,7 @@ window.REACTOR_CONFIG = {
       "glowSize": 40, "spin": 12, "pulse": 0.9, "pulseScale": 1.1, "fx": ["ripple", "breathe", "sparks"]
     },
     "THINKING": {
-      "main": "#a78bfa", "accent": "#d4c4ff", "core": "#f1ebff", "glow": "#a78bfa",
+      "main": "#a419fd", "accent": "#d4c4ff", "core": "#f1ebff", "glow": "#a419fd",
       "glowSize": 36, "spin": 7, "pulse": 1.2, "pulseScale": 1.05, "fx": ["radar", "orbit"]
     },
     "SPEAKING": {

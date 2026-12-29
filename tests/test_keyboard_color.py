@@ -52,11 +52,11 @@ def test_reactor_state_sets_rgb(fake_kb):
 
 def test_thinking_and_speaking_use_their_own_rgb(fake_kb):
     settings.set("reactor_naru", {"states": {
-        "THINKING": {"main": "#a78bfa"},
+        "THINKING": {"main": "#a419fd"},
         "SPEAKING": {"main": "#e6ecff"},
     }})
     kc.apply_state({"state": "THINKING"})
-    assert fake_kb.colors[-1] == (0xa7, 0x8b, 0xfa)
+    assert fake_kb.colors[-1] == (164, 25, 253)
     kc.apply_state({"state": "SPEAKING"})
     assert fake_kb.colors[-1] == (0xe6, 0xec, 0xff)
 
